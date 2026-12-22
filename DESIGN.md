@@ -11,27 +11,52 @@ colors:
   primary: "#006B62"
   primary-deep: "#00544D"
   soft: "#DCECE8"
+  rail-accent: "#B4E3D8"
+  rail-line: "#52736E"
+  rail-muted: "#B5C8CA"
+  rail-active: "#30524F"
+  control-line: "#728B8B"
   warning: "#805211"
   error: "#A33232"
 typography:
   display:
-    fontFamily: "Instrument Sans, Arial, sans-serif"
+    fontFamily: "Rethink Sans, Arial, sans-serif"
     fontSize: "2.5rem"
     fontWeight: 600
     lineHeight: 1.15
     letterSpacing: "-0.035em"
   heading:
-    fontFamily: "Instrument Sans, Arial, sans-serif"
+    fontFamily: "Rethink Sans, Arial, sans-serif"
     fontSize: "1.5rem"
     fontWeight: 600
     lineHeight: 1.25
   body:
-    fontFamily: "Instrument Sans, Arial, sans-serif"
+    fontFamily: "Rethink Sans, Arial, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.55
+  mobile-display:
+    fontFamily: "Rethink Sans, Arial, sans-serif"
+    fontSize: "30px"
+    fontWeight: 600
+    lineHeight: 1.15
+  section-title:
+    fontFamily: "Rethink Sans, Arial, sans-serif"
+    fontSize: "20px"
+    fontWeight: 600
+    lineHeight: 1.25
+  lead:
+    fontFamily: "Rethink Sans, Arial, sans-serif"
+    fontSize: "18px"
+    fontWeight: 400
+    lineHeight: 1.55
+  compact:
+    fontFamily: "Rethink Sans, Arial, sans-serif"
+    fontSize: "12px"
+    fontWeight: 500
+    lineHeight: 1.4
   label:
-    fontFamily: "Instrument Sans, Arial, sans-serif"
+    fontFamily: "Rethink Sans, Arial, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 600
     lineHeight: 1.4
@@ -71,15 +96,15 @@ Se combinan estas cualidades para una entrevista y un registro de decisiones pro
 
 ## Colors
 
-El azul tinta (#172A36) identifica la navegación. El fondo gris verdoso (#F1F4F3) aminora la fatiga de una sesión extensa y el blanco separa el documento activo. El verde petróleo (#006B62) indica la acción y el progreso; verde pálido (#DCECE8) identifica selecciones y decisiones confirmadas. Texto principal #182A35, secundario #50646D y divisores #CAD5D5. Ámbar #805211 para delegación o advertencias, rojo #A33232 para errores. El texto y los iconos explican siempre el estado junto al color.
+El azul tinta (#172A36) identifica la navegación. El fondo gris verdoso (#F1F4F3) aminora la fatiga de una sesión extensa y el blanco separa el documento activo. El verde petróleo (#006B62) indica la acción y el progreso; verde pálido (#DCECE8) identifica selecciones y decisiones confirmadas. Texto principal #182A35, secundario #50646D y divisores #CAD5D5. Ámbar #805211 para delegación o advertencias, rojo #A33232 para errores. El texto y los iconos explican siempre el estado junto al color. En navegación oscura, acento #B4E3D8, divisores #52736E, texto secundario #B5C8CA y selección #30524F. El borde interactivo #728B8B mantiene contraste perceptible sobre papel y fondo.
 
 ## Typography
 
-Instrument Sans ofrece una voz precisa, legible y cálida en titulares y cuerpo. Carga local con fallback Arial. Titulares 40px escritorio y 30px móvil, 600, interlineado 1.15; títulos 24px/1.25; cuerpo 16px/1.55; etiquetas 14px/1.4. Anchura del texto entre 45 y 70 caracteres según tarea. Los identificadores y datos técnicos pueden utilizar monospace cuando aparezcan en exportaciones.
+Rethink Sans ofrece una voz precisa, legible y cálida en titulares y cuerpo. Carga local con fallback Arial. Titulares 40px escritorio y 30px móvil, 600, interlineado 1.15; títulos 24px/1.25; cuerpo 16px/1.55; introducción 18px; subtítulos 20px; etiquetas 14px/1.4; 12px en etiquetas compactas de navegación móvil. Anchura del texto entre 45 y 70 caracteres según tarea. Los identificadores y datos técnicos pueden utilizar monospace cuando aparezcan en exportaciones.
 
 ## Layout
 
-Sistema de ritmo de 4px; separación 8, 16, 24, 32, 48px. Barra lateral de 240px a partir de 1100px, zona de trabajo con ancho máximo de 760px y registro lateral cuando el espacio lo permita. A partir de 768px el registro puede fluir bajo el contenido y la navegación pasa a cabecera. En móvil, una columna, margen 16px, acciones grandes y contenido sin desplazamiento horizontal. La pregunta y su respuesta reciben prioridad; los detalles técnicos se revelan después de aprobar.
+Sistema de ritmo de 4px; separación 8, 16, 24, 32, 48px. Barra lateral de 240px a partir de 1100px, zona de trabajo con ancho máximo de 760px y registro lateral cuando el espacio lo permita. Por debajo de 1100px la navegación pasa a cabecera con etiquetas breves. Por debajo de 860px el registro fluye bajo el contenido y puede desplegarse bajo demanda. En móvil, una columna, margen 16px, acciones grandes y contenido sin desplazamiento horizontal. La pregunta y su respuesta reciben prioridad; los detalles técnicos se revelan después de aprobar.
 
 ## Elevation & Depth
 
@@ -87,15 +112,15 @@ Capas planas mediante fondo, papel y divisores. No hay degradados ni sombras dec
 
 ## Shapes
 
-Radio 6px para controles (facilita identificar superficies interactivas), 8px únicamente si una superficie requiere separación. Iconografía Lucide de trazos uniformes de 1.8px, con texto en acciones importantes; los iconos decorativos se ocultan a tecnologías de asistencia.
+Radio 6px para controles (facilita identificar superficies interactivas), 8px únicamente si una superficie requiere separación. Iconografía Lucide de trazos uniformes de 2px, con texto en acciones importantes; los iconos decorativos se ocultan a tecnologías de asistencia.
 
 ## Components
 
 - Navegación con etapas textuales, icono, estado actual y avance real. Los pasos bloqueados se distinguen y explican.
-- Entrevista con titular, motivo o contexto, campo de respuesta y alternativas cuando ayudan. Acciones para continuar, delegar y retroceder.
+- Entrevista con titular, motivo o contexto, campo de respuesta y alternativas cuando ayudan; si existen alternativas, se revela la respuesta libre bajo demanda. Acciones para continuar, delegar y retroceder.
 - Registro de decisiones como filas con enunciado, estado y revisión. En móvil se coloca después del formulario.
 - Revisión del encargo mediante secciones legibles y edición de decisiones. Aprobación explícita antes de generar la entrega.
-- Documentos exportados con lista y previsualización, botones de copiar y descargar, y confirmaciones accesibles.
+- Documentos exportados con lista y previsualización, botones de copiar y descargar, y confirmaciones accesibles. En móvil estrecho se utiliza un selector nativo para mantener visible la previsualización.
 - Estados de error junto al problema y acción de recuperación. Estado vacío explica cómo iniciar. Carga solo para operaciones realmente asíncronas. Focus de 2px contrastante, objetivos táctiles de al menos 44px.
 - Animación breve de 150–200ms para el feedback de controles y cambios de vista. Respeta `prefers-reduced-motion` y evita apariciones ornamentales.
 

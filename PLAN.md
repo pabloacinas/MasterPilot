@@ -23,3 +23,7 @@ React y TypeScript sobre Vite; componentes web, motor funcional independiente de
 - Explorar telemetría, catálogo de capacidades de agentes y modelos predictivos solo cuando haya datos adecuados. Separar entrenamiento y evaluación por familia de proyectos.
 
 No se presentan resultados de investigación en esta primera entrega. El criterio inicial es un recorrido funcional y verificable, con estados y limitaciones acreditados.
+
+## Estado de la primera entrega (22-12-2026)
+
+M1–M4 completados para el alcance local descrito. El recorrido demostrable y la exportación portable están implementados. Los resultados reproducibles, la revisión visual y las limitaciones de las comprobaciones figuran en [TESTING.md](TESTING.md). Las fases posteriores requieren concretar capacidades reales, integración y diseño experimental antes de afirmar resultados científicos.
