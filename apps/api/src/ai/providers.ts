@@ -22,6 +22,11 @@ export type GenerationRequest = {
   maxTokens: number;
   idea: AiIdea;
   discovery?: Discovery;
+  clarificationHistory?: {
+    answer: string;
+    at: string;
+    previousDiscovery: Discovery | null;
+  }[];
 };
 export type ProviderResult = { output: unknown; usage: TokenUsage | null };
 export interface AiProvider {
@@ -48,6 +53,7 @@ export function buildRequest(
   stage: AiStage,
   raw: AiIdea,
   discovery?: Discovery,
+  clarificationHistory: GenerationRequest["clarificationHistory"] = [],
 ): GenerationRequest {
   const idea = aiIdeaSchema.parse(raw);
   if (stage === "plan" && !discovery)
@@ -59,12 +65,13 @@ export function buildRequest(
   delete schema.$schema;
   const purpose =
     stage === "discovery"
-      ? "Extract distinct requirements with stable R-01 identifiers and their source. Identify conflicting instructions and missing decisions. Do not silently resolve contradictions. Latest user clarifications explicitly supersede earlier conflicting choices; record the resolved requirement."
+      ? "Extract distinct requirements with stable R-01 identifiers and their source. Preserve existing identifiers when the same requirement evolves, allocate new identifiers only for new requirements, and record their source. Identify conflicting instructions and missing decisions. Do not silently resolve contradictions. The chronological clarification history contains the user's newest choices and previous discoveries. Apply the latest clarification to each affected requirement, preserve unrelated decisions, and do not ask questions that were already answered."
       : "Produce a provisional technical plan using the discovery's exact requirement identifiers, task identifiers T-01 and test identifiers P-01. Every mandatory requirement must have a task and test. Do not invent answers to unresolved questions; copy all question texts exactly into unresolved.";
   return {
     stage,
     idea,
     discovery,
+    clarificationHistory,
     schema,
     maxTokens: MAX_OUTPUT_TOKENS,
     messages: [
@@ -84,6 +91,13 @@ export function buildRequest(
           idea: idea.idea,
           context: idea.context,
           discovery,
+          clarificationHistory: clarificationHistory.map(({ answer, at }) => ({
+            answer,
+            at,
+          })),
+          previousDiscovery: clarificationHistory
+            .filter((entry) => entry.previousDiscovery)
+            .at(-1)?.previousDiscovery,
         }),
       },
     ],
@@ -305,7 +319,8 @@ export function mockProvider(): AiProvider {
             ],
             contradictions:
               request.idea.context.includes("CONFLICT") &&
-              !request.idea.context.includes("LATEST USER CLARIFICATION")
+              !request.idea.context.includes("LATEST USER CLARIFICATION") &&
+              !request.clarificationHistory?.length
                 ? [
                     {
                       first: "Automatic confirmation",

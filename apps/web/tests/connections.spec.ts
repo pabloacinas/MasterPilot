@@ -164,6 +164,7 @@ test("AI discovery preserves a contradiction and then displays a clarified plan"
     assumptions: [],
   };
   let advances = 0;
+  const history: { answer: string; at: string }[] = [];
   let current: any = base;
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url()).pathname;
@@ -173,7 +174,11 @@ test("AI discovery preserves a contradiction and then displays a clarified plan"
     if (url === "/api/ai/sessions")
       return route.fulfill({ status: 201, json: base });
     if (url.endsWith("/clarify")) {
-      current = { ...base };
+      history.push({
+        answer: route.request().postDataJSON().answer,
+        at: "2026-12-22T22:00:00Z",
+      });
+      current = { ...base, clarifications: history };
       return route.fulfill({ json: current });
     }
     if (url.endsWith("/advance")) {
@@ -187,9 +192,14 @@ test("AI discovery preserves a contradiction and then displays a clarified plan"
               lastError: "clarification_required",
             }
           : advances === 2
-            ? { ...base, discovery: { ...discovery, contradictions: [] } }
+            ? {
+                ...base,
+                clarifications: history,
+                discovery: { ...discovery, contradictions: [] },
+              }
             : {
                 ...base,
+                clarifications: history,
                 status: "complete",
                 discovery: { ...discovery, contradictions: [] },
                 plan: {
@@ -238,6 +248,13 @@ test("AI discovery preserves a contradiction and then displays a clarified plan"
   ).toHaveValue("Test context");
   await page.getByRole("button", { name: "Analizar idea" }).click();
   await expect(page.getByText("¿Qué regla prevalece?")).toBeVisible();
+  await page.getByRole("button", { name: "Resolver contradicción" }).click();
+  await expect(
+    page.getByLabel("Aclarar o corregir una decisión"),
+  ).toBeFocused();
+  await expect(page.getByLabel("Aclarar o corregir una decisión")).toHaveValue(
+    "¿Qué regla prevalece?\n",
+  );
   await expect(
     page.getByRole("button", { name: "Generar plan provisional" }),
   ).toHaveCount(0);
@@ -248,6 +265,10 @@ test("AI discovery preserves a contradiction and then displays a clarified plan"
   await page.getByRole("button", { name: "Generar plan provisional" }).click();
   await expect(
     page.getByRole("heading", { name: "Plan provisional" }),
+  ).toBeVisible();
+  await page.getByText("Historial de aclaraciones (1)").click();
+  await expect(
+    page.getByText("Aceptar expresamente", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Nunca confirmar sin aceptación")).toBeVisible();
   expect(

@@ -128,6 +128,7 @@ export async function advanceSession(
     stage,
     current.idea,
     current.discovery ?? undefined,
+    current.clarifications,
   );
   const attempt = crypto.randomUUID();
   const now = new Date();
@@ -241,16 +242,8 @@ export async function clarifySession(
   if (current.archivedAt) throw new Error("session_archived");
   if (current.status === "running") throw new Error("session_busy");
   const now = new Date().toISOString();
-  const context = aiIdeaSchema.parse({
-    ...current.idea,
-    context:
-      current.idea.context +
-      "\n\nLATEST USER CLARIFICATION (supersedes prior conflicting choices): " +
-      answer,
-  }).context;
   db.update(aiSessions)
     .set({
-      context,
       status: "ready",
       discoveryJson: null,
       planJson: null,

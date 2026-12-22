@@ -6,7 +6,7 @@
 
 | Comprobacion | Resultado |
 |---|---|
-| Vitest | 17 pruebas de contratos, dominio, proveedores, SQLite, aprobación y GitHub |
+| Vitest | 18 pruebas de contratos, dominio, proveedores, SQLite, memoria, aprobación y GitHub |
 | Playwright | 20 pruebas en escritorio, tablet y dos anchos móviles |
 | pytest | 2 pruebas de contratos de medicion |
 | TypeScript y Vite | Compilación correcta |

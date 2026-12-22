@@ -21,7 +21,8 @@ El plan vigente es PLAN.md (revisión local del 22-12-2026). El plan público an
 Fecha: 22-12-2026. Perfil Gemini 3.5 Flash-Lite, clave gratuita. Dos casos ficticios, registrados como sintéticos; excluidos de ensayos reales.
 
 - Español, reservas de mesas: detectó una contradicción y se detuvo. Tras aclarar la aceptación expresa, generó cuatro requisitos, cuatro tareas y cuatro pruebas, cero conflictos y preguntas pendientes. Se aprobó una version y se recuperaron nueve archivos de entrega por API local.
-- Inglés, gestion de almacén: se reanudó tras un fallo temporal, cinco requisitos, cinco tareas y cinco pruebas, tres preguntas pendientes. Se verificó el bloqueo de la aprobación hasta resolverlas.
+- Inglés, gestión de almacén: se reanudó tras un fallo temporal, cinco requisitos, cinco tareas y cinco pruebas, tres preguntas pendientes. Se verificó el bloqueo de la aprobación. Tras una aclaración del investigador con decisiones ficticias de autenticación, auditoría y alojamiento local, conservó cinco requisitos, generó cinco tareas y cinco pruebas, sin preguntas ni conflictos pendientes, y permitió aprobar la nueva versión.
+- Memoria: las aclaraciones se almacenan aparte del contexto inicial, con fecha y descubrimiento anterior. Las peticiones al modelo mantienen el historial de respuestas y el descubrimiento previo más reciente. Se comprueba que una idea con contexto del máximo tamaño admite rectificaciones.
 - Se registran tokens y latencia reportados por el proveedor por cada paso. No hay suficientes casos para estimar calidad o capacidad general.
 - ApiMart: consulta autenticada de catálogo (250 modelos); no se realizó inferencia con credito.
 - GitHub: sesión CLI local conectada y usuario comprobado. Creacion privada, árbol, commit e idempotencia probados con respuestas simuladas; no se creó un repositorio externo de prueba.

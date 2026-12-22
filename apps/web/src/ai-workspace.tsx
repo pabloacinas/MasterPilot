@@ -54,6 +54,7 @@ export function AiWorkspace({
     queryFn: () => api<Session[]>("/ai/sessions"),
   });
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const clarificationField = useRef<HTMLTextAreaElement>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [idea, setIdea] = useState(initialIdea);
   const [context, setContext] = useState("");
@@ -64,6 +65,18 @@ export function AiWorkspace({
   const [projectName, setProjectName] = useState("");
   const [clarification, setClarification] = useState("");
   const [failure, setFailure] = useState("");
+  function answerQuestion(question: string) {
+    setClarification((draft) =>
+      draft ? draft + "\n\n" + question + "\n" : question + "\n",
+    );
+    requestAnimationFrame(() => {
+      clarificationField.current?.focus();
+      clarificationField.current?.setSelectionRange(
+        clarificationField.current.value.length,
+        clarificationField.current.value.length,
+      );
+    });
+  }
   const selected = providers.data?.find((p) => p.selected);
   const exports = useQuery({
     queryKey: ["ai-exports", session?.id, session?.approvedSnapshotId],
@@ -209,13 +222,31 @@ export function AiWorkspace({
       <div className="ai-provider-status">
         <div>
           <strong>
-            {selected ? selected.name : "Sin proveedor configurado"}
+            {providers.isLoading
+              ? "Consultando proveedor…"
+              : providers.isError
+                ? "No se pudo consultar el proveedor"
+                : selected
+                  ? selected.name
+                  : "Sin proveedor configurado"}
           </strong>
           <p>
             {selected
-              ? selected.model
-              : "Añade una clave para empezar a utilizar el modelo."}
+              ? selected.model +
+                " · " +
+                (selected.billing === "free"
+                  ? "Cuota gratuita declarada"
+                  : "Créditos propios")
+              : providers.isLoading || providers.isError
+                ? null
+                : "Añade una clave para empezar a utilizar el modelo."}
           </p>
+          {selected && (
+            <p className="fine-note">
+              Tu idea y contexto se envían a este proveedor al analizar el
+              proyecto.
+            </p>
+          )}
         </div>
         <button className="text-button" onClick={onSettings}>
           {selected ? "Cambiar proveedor" : "Configurar proveedor"}{" "}
@@ -442,6 +473,14 @@ export function AiWorkspace({
                       <p>{conflict.first}</p>
                       <p>{conflict.second}</p>
                       <strong>{conflict.question}</strong>
+                      <button
+                        type="button"
+                        className="text-button"
+                        disabled={work.isPending || !!session.archivedAt}
+                        onClick={() => answerQuestion(conflict.question)}
+                      >
+                        Resolver contradicción <ArrowRight size={16} />
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -451,7 +490,17 @@ export function AiWorkspace({
                   <h2>Preguntas abiertas</h2>
                   <ul className="plain-list">
                     {session.discovery.questions.map((q, i) => (
-                      <li key={i}>{q}</li>
+                      <li key={i}>
+                        {q}{" "}
+                        <button
+                          type="button"
+                          className="text-button"
+                          disabled={work.isPending || !!session.archivedAt}
+                          onClick={() => answerQuestion(q)}
+                        >
+                          Responder <ArrowRight size={16} />
+                        </button>
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -478,6 +527,7 @@ export function AiWorkspace({
                 </label>
                 <textarea
                   id="clarification"
+                  ref={clarificationField}
                   rows={3}
                   value={clarification}
                   onChange={(e) => setClarification(e.target.value)}
@@ -507,6 +557,25 @@ export function AiWorkspace({
                 </button>
               )}
             </>
+          )}
+          {session.clarifications.length > 0 && (
+            <section className="integration-section">
+              <details>
+                <summary>
+                  Historial de aclaraciones ({session.clarifications.length})
+                </summary>
+                <ol className="plain-list">
+                  {session.clarifications.map((entry, index) => (
+                    <li key={index}>
+                      <strong>
+                        {new Date(entry.at).toLocaleString("es-ES")}
+                      </strong>
+                      <p>{entry.answer}</p>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            </section>
           )}
           {session.plan && (
             <div className="integration-section">

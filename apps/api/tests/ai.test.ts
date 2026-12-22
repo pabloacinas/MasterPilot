@@ -39,6 +39,43 @@ beforeEach(() => {
 afterEach(() => database.close());
 
 describe("structured AI sessions", () => {
+  it("preserves clarifications separately from the original context and sends the previous discovery", async () => {
+    const initial = await createSession(database.db, owner, {
+      ...idea,
+      context: "a".repeat(8000),
+    });
+    const previous = await advanceSession(
+      database.db,
+      owner,
+      initial.id,
+      mockProvider(),
+    );
+    const revised = await clarifySession(
+      database.db,
+      owner,
+      initial.id,
+      "Use explicit acceptance.",
+    );
+    expect(revised.idea.context).toBe(initial.idea.context);
+    expect(revised.clarifications[0].previousDiscovery).toEqual(
+      previous.discovery,
+    );
+    let requestBody = "";
+    const provider: AiProvider = {
+      ...mockProvider(),
+      generate: async (request) => {
+        requestBody = request.messages[1].content;
+        return mockProvider().generate(request);
+      },
+    };
+    await advanceSession(database.db, owner, initial.id, provider);
+    const sent = JSON.parse(requestBody);
+    expect(sent.context).toBe(initial.idea.context);
+    expect(sent.clarificationHistory[0].answer).toBe(
+      "Use explicit acceptance.",
+    );
+    expect(sent.previousDiscovery).toEqual(previous.discovery);
+  });
   it("pauses contradictions until an explicit clarification, then produces a traced plan", async () => {
     const initial = await createSession(database.db, owner, idea);
     const discovered = await advanceSession(
