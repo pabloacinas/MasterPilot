@@ -26,3 +26,12 @@ test-results/
 **/.impeccable/live/deferred-svelte-component-accepts.json
 **/.impeccable/live/*.png
 # impeccable-ignore-end
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.local.json
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc

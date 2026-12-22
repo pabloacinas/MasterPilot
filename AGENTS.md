@@ -2,10 +2,12 @@
 
 ## Contexto y ejecución
 
-- Lee `PRODUCT.md`, `DESIGN.md` y `PLAN.md` antes de cambiar el producto. Mantén decisiones, requisitos, tareas, pruebas y evidencias trazables.
-- Prioriza una experiencia sencilla para una persona sin conocimientos técnicos. Conserva la distinción entre decisiones confirmadas, delegadas y pendientes. No inventes métricas ni capacidades de agentes.
-- No presupongas acceso a APIs de pago, cuentas, GitHub Apps o telemetría privada. No generes gastos sin autorización.
-- Ejecuta `npm test` y `npm run build` antes de cerrar cambios de aplicación. Documenta qué se comprobó y qué queda pendiente.
+- Lee PLAN.md como plan integral vigente, PRODUCT.md, docs/PROGRESS.md y ARCHITECTURE.md antes de cambiar el producto. DESIGN.md gobierna los cambios de interfaz.
+- El contexto original versionado está en docs/contexto-maestro-v2.md; para decisiones posteriores prevalece PLAN.md.
+- Sigue el orden de los sprints y sus criterios de aceptación. Mantén progreso persistente, verificaciones, decisiones, bloqueos y commits estables. El prototipo local anterior no acredita la aceptación de sprints posteriores.
+- Prioriza una experiencia sencilla. Conserva estados y procedencia de las decisiones, y trazabilidad de requisitos, tareas, pruebas y evidencias. No inventes métricas ni capacidades de agentes.
+- El código permanece privado. No incluyas secretos ni conversaciones privadas en Git. No actives recursos de pago, compra de créditos o ampliación de cuotas sin autorización expresa. Las pruebas ordinarias usan proveedores simulados, salvo prueba real de viabilidad autorizada y dentro del presupuesto.
+- Ejecuta las pruebas del módulo afectado, npm test y npm run build, además de Playwright o pytest cuando corresponda. Documenta qué se comprobó y qué queda pendiente. Las fases 13 y 14 requieren el producto completo y la elección de casos por el propietario.
 
 ## Diseño frontend (obligatorio)
 

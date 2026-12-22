@@ -1,41 +1,43 @@
 # MasterPilot
 
-MasterPilot prepara un encargo de desarrollo a partir de una idea. Guía una entrevista, registra las decisiones, permite revisar el alcance y genera archivos y un prompt portable para un agente de programación.
+Servicio web público en desarrollo para convertir ideas de software en proyectos implementables por agentes de IA. El [plan integral](PLAN.md) establece los sprints, stack, restricciones y criterios de aceptación; el [progreso](docs/PROGRESS.md) permite retomar el trabajo. El código de MasterPilot es privado.
 
-## Ejecutar en local
+## Desarrollo local
 
-Requisitos: Node.js 24 o superior y npm.
+Requisitos: Node.js 24+, npm, Python 3.11 para el módulo de investigación.
 
     npm ci
+    npm run db:migrate:local
     npm run dev
 
-Abre la dirección de Vite (habitualmente http://localhost:5173). No se necesitan credenciales ni servicios de pago. Los borradores se conservan en el almacenamiento del navegador.
+Web: http://127.0.0.1:5173 . API: http://127.0.0.1:8787/api/health (también a través del proxy Vite). El prototipo de entrevista y exportación permanece disponible como referencia hasta construir la plataforma integral.
 
-## Primera entrega
+Para trabajar solo en frontend o API: npm run dev:web o npm run dev:api.
 
-- Entrevista con reglas de seguimiento, incluida la rama ilustrativa de reservas.
-- Respuestas libres, alternativas, delegación de decisiones y recuperación de borradores.
-- Revisión explícita con posibilidad de corregir decisiones.
-- Propuesta técnica y de organización del agente basada en las restricciones declaradas.
-- Descarga de nueve documentos y datos estructurados como ZIP, descarga individual y copia del prompt.
-- Comprobación automática de cobertura de requisitos, referencias y ciclos de dependencias.
-
-El motor de reglas sirve para validar la experiencia de la primera entrega. El proyecto contempla ampliar el descubrimiento y diseño técnico con un LLM, autorización de GitHub, observación experimental y eventualmente ML. Véase [PLAN.md](PLAN.md) para el alcance y las decisiones pendientes.
-
-## Pruebas
+## Validación
 
     npm test
-    npx playwright install chromium
-    npm run test:e2e
     npm run build
+    npx playwright install chromium
+    npm run test:e2e -- --workers=2
 
-Las pruebas de navegador comprueban cuatro viewports, accesibilidad automatizada, recorrido completo, recuperación, revisión y exportación. Las capturas se generan en test-results/.
+Python (en un entorno virtual dedicado):
 
-## Diseño y contribución
+    python -m venv .venv
 
-[PRODUCT.md](PRODUCT.md) describe la intención del producto, [DESIGN.md](DESIGN.md) el sistema visual y [AGENTS.md](AGENTS.md) el procedimiento obligatorio de trabajo. Impeccable y Frontend Design se incluyen en .agents/skills/ y pueden ser descubiertas en Codex desde la raíz. El hook oficial se encuentra en .codex/hooks.json; Codex puede requerir aprobación desde /hooks. El detector se puede ejecutar manualmente con:
+Activa el entorno virtual y ejecuta:
 
-    npx impeccable detect src/
-    npx impeccable detect http://localhost:5173
+    python -m pip install -r ml/requirements.txt
+    npm run test:ml
 
-Referencias oficiales: [Impeccable](https://github.com/pbakaus/impeccable) y [Anthropic Frontend Design](https://github.com/anthropics/skills/tree/main/skills/frontend-design).
+Se generan capturas en apps/web/test-results/. CI ejecuta pruebas y compilaciones en GitHub Actions con los límites descritos en el plan.
+
+## Configuración
+
+- [Arquitectura y entornos](ARCHITECTURE.md)
+- [Producto](PRODUCT.md)
+- [Sistema de diseño](DESIGN.md) y [reglas de agentes](AGENTS.md)
+- [Registro de progreso](docs/PROGRESS.md) y [contexto maestro v2](docs/contexto-maestro-v2.md)
+- [Pruebas y evidencias](TESTING.md)
+
+La interfaz utiliza las skills Impeccable y Frontend Design incluidas en .agents/skills/. Los recursos remotos se activarán únicamente en el sprint correspondiente, con credenciales autorizadas y sin generar gastos.

@@ -130,3 +130,7 @@ Radio 6px para controles (facilita identificar superficies interactivas), 8px ú
 - Prioriza la acción actual y la lectura larga. Mantén una jerarquía consistente en escritorio, tablet y móvil.
 - Evita mosaicos de tarjetas, sombras gratuitas, degradados y métricas de adorno. Usa iconos con significado y etiquetas comprensibles.
 - Comprueba contraste, foco, teclado, errores, vacíos y estados de avance en capturas reales durante cada entrega.
+
+## Estado y alcance del sistema visual
+
+Este documento describe los tokens de la interfaz de referencia local, conservada durante Sprint 0. La plataforma pública, el chat adaptativo, preferencias y tema oscuro se definirán y verificarán en Sprint 2 y los sprints de interfaz correspondientes. Tailwind se integra con sus capas de tema y utilidades sin aplicar un reset al prototipo existente.

@@ -1,28 +1,31 @@
 {
   "name": "masterpilot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "test": "node --test tests/engine.test.ts",
-    "test:e2e": "playwright test"
+  "engines": {
+    "node": ">=24"
   },
-  "dependencies": {
-    "@fontsource/rethink-sans": "^5.3.1",
-    "fflate": "^0.8.4",
-    "lucide-react": "^1.95.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:web": "npm run dev -w @masterpilot/web",
+    "dev:api": "npm run dev -w @masterpilot/api",
+    "build": "npm run build -w @masterpilot/contracts && npm run build -w @masterpilot/domain && npm run build -w @masterpilot/web && npm run build -w @masterpilot/api",
+    "test": "npm run test -w @masterpilot/contracts && npm run test -w @masterpilot/domain && npm run test -w @masterpilot/api",
+    "test:e2e": "npm run test:e2e -w @masterpilot/web --",
+    "test:ml": "python -m pytest ml/tests",
+    "db:generate": "npm run db:generate -w @masterpilot/api",
+    "db:migrate:local": "npm run db:migrate:local -w @masterpilot/api",
+    "preview": "npm run preview -w @masterpilot/web"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.66.1",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
+    "concurrently": "^9.2.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vitest": "^5.1.2",
+    "@types/node": "^24.0.0"
   }
 }

@@ -28,7 +28,7 @@ import {
   questions,
   type Project,
   type Question,
-} from "./engine.ts";
+} from "@masterpilot/domain";
 import "@fontsource/rethink-sans/400.css";
 import "@fontsource/rethink-sans/500.css";
 import "@fontsource/rethink-sans/600.css";
