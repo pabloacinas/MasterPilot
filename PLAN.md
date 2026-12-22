@@ -56,6 +56,15 @@ Los hitos se ejecutan en orden tras acordar el plan. Cada uno termina con una de
 
 **Aceptación.** Dos conversaciones con la misma idea y respuestas diferentes producen preguntas y decisiones diferentes. Una descripción completa permite saltar preguntas. Una persona que delega toda la técnica recibe elecciones justificadas. Una corrección posterior deja de aparecer con su valor anterior en todos los documentos nuevos.
 
+#### Formato acordado para cada pregunta de la entrevista
+
+- [ ] Presentar una pregunta en lenguaje sencillo y varias opciones concretas generadas a partir de la idea y de las respuestas anteriores. Explicar brevemente qué cambia con cada elección.
+- [ ] Marcar exactamente una opción como **Recomendada** y explicar por qué encaja en ese proyecto. La recomendación solo se registra como aceptada cuando el usuario la confirma.
+- [ ] Mostrar siempre debajo de las opciones un campo **Escribe tu respuesta**. Permitir responder solo con texto, combinar alternativas o matizar una selección sin tener que pulsar «Otra».
+- [ ] Mantener **Decide tú** como acción independiente. Guardar la respuesta completa y adaptar la siguiente pregunta a los matices introducidos.
+
+**Aceptación.** En escritorio y móvil, comprobar que cada pregunta ofrece varias alternativas, una sola recomendación razonada y el campo libre visible. Probar selección directa, texto libre sin selección, selección con matices y delegación. Verificar que la siguiente pregunta y el encargo final respetan la respuesta enviada.
+
 ### 3. Simplificar la experiencia de principio a fin
 
 - [ ] Diseñar la conversación y la entrega con Impeccable y Frontend Design. Actualizar PRODUCT.md y DESIGN.md antes de implementar las pantallas. Mantener la navegación por teclado, los temas y el diseño adaptable.
@@ -100,7 +109,17 @@ Prueba de aceptación del producto, previa a cualquier programa de investigació
 
 Para el juego de supervivencia, “en internet en mi propio PC” puede referirse a abrir el navegador localmente o a permitir que otras personas se conecten. Antes de decidir alojamiento, conviene aclarar quién debe poder jugar y desde dónde. Si el usuario ya respondió, reutilizar la respuesta.
 
-Una pregunta útil sería “¿Quieres ver la acción desde los ojos del personaje o desde arriba? Para una primera versión sencilla con controles táctiles recomiendo la vista superior porque permite ver a los enemigos que se acercan por detrás. Si lo que buscas es la sensación de apuntar en primera persona, elegiría esa perspectiva”.
+**¿Desde dónde quieres ver la acción?**
+
+- **Desde arriba · Recomendada.** Para una primera versión sencilla con controles táctiles, facilita detectar enemigos que se acercan por detrás.
+- **En primera persona.** Ves el escenario a través de los ojos del personaje y apuntas directamente al objetivo.
+- **En tercera persona.** Ves al personaje y puedes seguir sus movimientos mientras apuntas.
+
+**Escribe tu respuesta**
+
+Ejemplo de texto libre «Desde arriba, pero quiero que la cámara se acerque al apuntar».
+
+**Decide tú**
 
 Si el usuario delega, la propuesta debe concretar movimiento, combate, daño, aparición de enemigos, transición entre oleadas, progresión, derrota, reinicio, controles y estilo visual. La referencia sirve para entender preferencias y diseñar una experiencia original.
 
