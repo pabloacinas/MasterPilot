@@ -6,7 +6,7 @@
 
 Una persona sin conocimientos de programación describe una idea, entiende las decisiones que cambiarán su experiencia y puede comprobar qué va a recibir. MasterPilot descubre omisiones relevantes, resuelve las decisiones delegadas y entrega a un agente externo un proyecto que pueda implementar y verificar con una sola instrucción inicial.
 
-La ventaja buscada frente a ChatGPT y Codex en modo Plan es **mayor fidelidad a la intención con menos esfuerzo del usuario**. Mantener el hilo al rectificar, descubrir un problema antes de desarrollar y convertir expectativas vagas en pruebas observables son beneficios que hay que demostrar. La cantidad de preguntas, archivos o llamadas al modelo carece de valor por sí sola.
+La ventaja buscada frente a ChatGPT y Codex en modo Plan es **ir al grano y dejar el repositorio listo para empezar**. La entrevista se centra en decisiones creativas y comportamientos observables. MasterPilot resuelve la técnica y, con autorización, crea el repositorio privado con el encargo aprobado y la instrucción inicial.
 
 ## Diagnóstico comprobado
 
@@ -23,11 +23,11 @@ En la [entrega d37925f](https://github.com/pabloacinas/zombies-prueba-masterpilo
 
 El defecto está en cómo se obtienen las decisiones. Una vez aprobadas, conviene que la generación de archivos sea reproducible. Una entrega nueva debe requerir una entrevista, una especificación y una revisión semántica con IA que queden registradas para esa versión.
 
-## Decisiones de producto propuestas
+## Dirección de producto
 
 - Una sola conversación por proyecto. Inicio directo con la idea, acceso a proyectos y ajustes, resumen editable bajo demanda y entrega dentro de la misma conversación. Desaparecen el cuestionario principal y el botón para cambiar a otro asistente.
 - Preguntar sobre consecuencias que la persona pueda juzgar. La IA elige herramientas, arquitectura y pruebas dentro de las restricciones. Mostrar detalles técnicos bajo demanda. Solicitar autorización antes de gastar, publicar o conceder permisos.
-- Tratar la delegación como el encargo de decidir. Registrar la elección concreta, sus motivos, consecuencias y posibilidad de rectificación. Una instrucción de “decidir más adelante” deja la decisión abierta.
+- Con **Decide tú**, MasterPilot puede definir también el alcance dentro de los objetivos y restricciones explícitos. Concretar qué entra en la primera versión, qué queda fuera y por qué. El usuario revisa esas elecciones al final y puede corregirlas. La delegación y la aprobación del plan nunca autorizan gastos ni permisos. Solicitar cada autorización por separado.
 - Mantener la aplicación privada y local, el presupuesto sin gasto adicional, los encargos en español e inglés y las tres vías de entrega. Conservar el alcance general con validación inicial profunda en juegos y aplicaciones web.
 - Priorizar ejemplos de uso y resultados observables. Incorporar bocetos controlados cuando ayuden a resolver una ambigüedad visual. El diseño debe describir la experiencia específica incluso sin boceto.
 - Evitar un grafo independiente y una biblioteca exhaustiva de patrones como requisitos previos. Empezar con relaciones explícitas y versiones en SQLite. Incorporar documentación técnica oficial cuando una decisión dependa de compatibilidad, límites o versiones inciertas.
@@ -50,11 +50,11 @@ Los hitos se ejecutan en orden tras acordar el plan. Cada uno termina con una de
 
 - [ ] Definir instrucciones comunes versionadas para el rol de arquitecto, lenguaje sencillo, intención, restricciones, preguntas, recomendaciones, delegación, rectificaciones, límites de autonomía, síntesis y revisión. Añadir instrucciones por operación y contratos de salida. Los adaptadores traducen el protocolo de cada proveedor.
 - [ ] Usar una memoria editable con objetivos, personas, recorridos, reglas, diseño, datos, restricciones, exclusiones, dudas y supuestos. Vincular cada decisión a su origen y registrar si está propuesta, confirmada, delegada, pendiente, en conflicto o sustituida.
-- [ ] Elegir la siguiente pregunta por su impacto, incertidumbre y dependencias. Mostrar una cuestión importante por turno, el motivo, una recomendación contextual y alternativas con consecuencias. Admitir texto libre, varias respuestas en un mensaje, “decide tú” y correcciones espontáneas.
+- [ ] Priorizar decisiones creativas y funcionales por su impacto, incertidumbre y dependencias. Antes de preguntar, identificar qué cambiaría en el producto según la respuesta. Si solo cambia la implementación, decidir internamente. Por ejemplo, preguntar si dos personas deben poder reservar la misma hora y resolver internamente cómo evitar conflictos en la base de datos.
 - [ ] Detectar información ya aportada y distinguir dudas bloqueantes de detalles reversibles. Terminar cuando pueda describirse y probarse el recorrido principal y las decisiones relevantes estén resueltas o delegadas con una elección concreta.
 - [ ] Al rectificar, conservar las decisiones ajenas al cambio, mostrar qué se ha modificado e invalidar únicamente las partes afectadas y la aprobación vigente. Proteger la sesión frente a respuestas tardías o revisiones simultáneas.
 
-**Aceptación.** Dos conversaciones con la misma idea y respuestas diferentes producen preguntas y decisiones diferentes. Una descripción completa permite saltar preguntas. Una persona que delega toda la técnica recibe elecciones justificadas. Una corrección posterior deja de aparecer con su valor anterior en todos los documentos nuevos.
+**Aceptación.** Dos conversaciones con la misma idea y respuestas diferentes producen preguntas y decisiones diferentes. Una descripción completa permite saltar preguntas. Al delegar el alcance, el usuario recibe una propuesta concreta sin tener que elegir tecnologías ni ratificar cada decisión intermedia. Una rectificación en la revisión final actualiza todo el encargo. Probar que delegar no concede permisos ni habilita gastos.
 
 #### Formato acordado para cada pregunta de la entrevista
 
@@ -69,7 +69,7 @@ Los hitos se ejecutan en orden tras acordar el plan. Cada uno termina con una de
 
 - [ ] Diseñar la conversación y la entrega con Impeccable y Frontend Design. Actualizar PRODUCT.md y DESIGN.md antes de implementar las pantallas. Mantener la navegación por teclado, los temas y el diseño adaptable.
 - [ ] Mostrar en cada momento qué se ha entendido, qué necesita respuesta y qué puede decidir MasterPilot. Permitir editar desde el resumen o el chat sin cambiar de proyecto. Dar acceso al historial sin obligar a leerlo entero.
-- [ ] Presentar una vista previa en lenguaje cotidiano con ejemplos del resultado, exclusiones y decisiones delegadas. Para flujos visuales ambiguos, vincular los bocetos a los requisitos. Para API o terminal, mostrar entradas, salidas y errores.
+- [ ] Presentar al final un resumen editable en lenguaje cotidiano con ejemplos del resultado, funciones incluidas, exclusiones y motivos de las decisiones delegadas. Incluir bocetos vinculados a los requisitos cuando despejen una duda. Para API o terminal, mostrar entradas, salidas y errores.
 - [ ] Simplificar la entrega con una recomendación de uso, la instrucción inicial visible, vista previa de archivos y acciones directas para GitHub privado, ZIP y copia. Indicar el proveedor, los datos enviados y el uso de créditos antes de inferir.
 
 **Aceptación.** Una persona sin experiencia técnica puede iniciar, corregir, reanudar, aprobar y entregar sin elegir frameworks ni leer JSON. Comprobar con una prueba de uso y revisar capturas, foco, accesibilidad, carga, errores y estados vacíos en escritorio, tablet y móvil.
@@ -81,6 +81,7 @@ Los hitos se ejecutan en orden tras acordar el plan. Cada uno termina con una de
 - [ ] Generar hitos demostrables y tareas con resultado, dependencias reales, criterios de finalización y método de prueba. Incluir una primera versión utilizable y límites de alcance claros.
 - [ ] Derivar de la misma versión README, SPEC, ARCHITECTURE, PLAN, TASKS, AGENTS, TESTING, PROMPT y el manifiesto de trazabilidad. Generar DESIGN, DATABASE y API según las necesidades del proyecto. Excluir secretos e historial privado. Revisar lo que se compartirá antes de publicar.
 - [ ] Preparar una instrucción única que permita comenzar desde un repositorio o ZIP y un prompt autónomo para quien carezca de acceso a los archivos. Incluir cómo ejecutar, comprobar y registrar resultados y cuándo detenerse por un bloqueo real.
+- [ ] Ofrecer como entrega principal preparar GitHub directamente. Mostrar cuenta, nombre, visibilidad privada y archivos. Tras la autorización, crear el repositorio, escribir la versión aprobada, verificar el contenido publicado y devolver el enlace y la instrucción de arranque. Permitir reintentar un fallo parcial sin duplicar repositorios. Mantener ZIP y prompt disponibles sin conectar GitHub.
 
 **Aceptación.** Si se intercambian las tareas o las pruebas entre el juego y una aplicación de reservas, la revisión detecta la incoherencia. Un cambio de plataforma llega a diseño, arquitectura, tareas y pruebas. Los tres formatos transmiten las mismas decisiones.
 
@@ -99,11 +100,12 @@ Prueba de aceptación del producto, previa a cualquier programa de investigació
 
 - [ ] Preparar el juego de zombis, una aplicación web con reglas y permisos y una herramienta sin interfaz gráfica. Incluir ideas ambiguas, rectificaciones y delegación. Mantener en reserva el enunciado de la herramienta hasta la evaluación para evitar optimizar solo para los ejemplos conocidos.
 - [ ] Comparar MasterPilot, ChatGPT convencional y Codex en modo Plan con la misma idea inicial, respuestas disponibles, presupuesto y límite de tiempo. Documentar modelos y herramientas. Ocultar el origen y uniformar la presentación al evaluar los encargos.
-- [ ] Verificar con criterios independientes la fidelidad, los requisitos críticos omitidos, las decisiones injustificadas y la utilidad de las pruebas. Medir el tiempo activo del usuario, las aclaraciones necesarias y los bloqueos del ejecutor.
+- [ ] Clasificar cada pregunta por su finalidad y registrar qué decisión cambió. Contar las preguntas técnicas evitables, las repetidas y las que el usuario pudo responder en términos creativos o funcionales. Separar las autorizaciones de gastos y permisos de las preguntas de producto.
+- [ ] Medir el tiempo activo y los pasos manuales desde la idea hasta disponer de un repositorio utilizable, incluidos copiar archivos, organizar documentos o completar instrucciones. Verificar que se conservan los requisitos críticos y que el agente puede empezar sin reconstruir el encargo.
 - [ ] Entregar cada resultado al mismo agente ejecutor en entornos limpios y con una única instrucción equivalente. Comprobar el resultado ejecutable con pruebas preparadas previamente. Usar cuentas y recursos autorizados dentro del presupuesto. Si falta acceso a una alternativa, dejar la comparación pendiente.
 - [ ] Probar también el recorrido real hasta ZIP, prompt y repositorio GitHub privado autorizado. Validar instalación limpia, recuperación de datos y documentación local.
 
-**Umbral propuesto para acordar.** MasterPilot debe cumplir todos los requisitos críticos de los casos de aceptación sin intervención posterior al arranque. Frente a cada alternativa debe conseguir mayor cumplimiento de las pruebas independientes sin aumentar el tiempo activo del usuario, o igual cumplimiento con al menos un 25 % menos de tiempo activo. Exigir esa mejora en al menos dos de tres casos y ninguna pérdida de requisitos críticos en el tercero. Registrar empates y fallos. Si solo mejora la presentación, la ventaja sigue sin demostrarse. Esta prueba pequeña orienta la decisión de producto y deja abierta la generalización estadística.
+**Criterio de aceptación propuesto.** Frente a cada alternativa, mostrar con ejemplos qué preguntas técnicas o redundantes se evitaron y qué decisiones creativas o funcionales se concretaron. Verificar que el usuario puede pasar de aprobar el alcance a abrir el repositorio privado preparado sin montar los archivos a mano. Comparar el esfuerzo total y la fidelidad al encargo. Si se omiten requisitos críticos, una entrevista más corta no acredita una mejora. Documentar los empates y las ventajas que aún falte demostrar.
 
 ## Ejemplo de la diferencia esperada
 
@@ -135,14 +137,14 @@ Conservar los contratos de medición, las pruebas Python, la distinción entre d
 - [ ] Construir el panel de investigación y revisar el diseño de las doce ejecuciones antes de seleccionar los tres proyectos.
 - [ ] Realizar los ensayos y elaborar el informe y la presentación a partir de evidencia autorizada.
 
-## Decisiones abiertas y seguimiento
+## Acuerdos y decisión pendiente
 
-| Decisión por acordar | Propuesta inicial |
+| Decisión | Estado y criterio |
 |---|---|
-| ¿Cuándo interrumpir al usuario? | Solo si la respuesta cambia de forma relevante la experiencia, el alcance o el coste. |
-| ¿Qué ocurre si delega? | Elegir y justificar una opción reversible. Confirmar cambios de alcance importantes, gastos o permisos. |
-| ¿Qué software validar primero? | Admisión general y validación profunda inicial en juegos y aplicaciones web. |
-| ¿Qué se revisa antes de entregar? | Resumen editable y ejemplos de uso. Bocetos para despejar dudas visuales importantes. |
-| ¿Qué demostraría una ventaja clara? | Mejor resultado ejecutable con el mismo esfuerzo o igual resultado con menos esfuerzo. Revisar el umbral del hito 6 antes de medir. |
+| ¿Cuándo preguntar antes de que el usuario delegue? | **Pendiente.** Se propone preguntar solo cuando la respuesta cambie la experiencia o una función importante. |
+| ¿Qué ocurre si delega? | **Acordado.** MasterPilot puede definir el alcance y presentarlo para revisión final. Gastos y permisos se confirman por separado. |
+| ¿Qué software validar primero? | **Acordado.** Software general con pruebas profundas en juegos y aplicaciones web. |
+| ¿Qué se revisa antes de entregar? | **Acordado.** Resumen editable, ejemplos y bocetos cuando aclaren dudas. |
+| ¿Qué demostraría una ventaja clara? | **Acordado.** Entrevista directa, centrada en decisiones creativas y funcionales, y preparación del repositorio desde MasterPilot. |
 
 El [plan anterior con su checklist](https://github.com/pabloacinas/MasterPilot/blob/1bc248102787a6aa98cd40141debf08dad41ec50/PLAN.md) conserva el estado histórico de los sprints. [PROGRESS.md](docs/PROGRESS.md) y [TESTING.md](TESTING.md) recogen las evidencias anteriores. Las casillas de esta propuesta representan criterios de la nueva versión que requieren verificación integrada.
