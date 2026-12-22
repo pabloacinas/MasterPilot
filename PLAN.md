@@ -1,6 +1,6 @@
 # MasterPilot — Plan de producto conversacional
 
-**Propuesta del 23 de diciembre de 2026 · Pendiente de acordar con Pablo.** El desarrollo queda en pausa hasta revisar este plan. La fase 1 concentra el trabajo de producto. La fase 2 queda aplazada hasta una decisión expresa.
+**Propuesta del 23 de diciembre de 2026 · Cinco criterios de producto acordados.** El desarrollo sigue en pausa hasta que Pablo apruebe comenzar la implementación. La fase 1 concentra el trabajo de producto. La fase 2 queda aplazada hasta una decisión expresa.
 
 ## Qué debe conseguir
 
@@ -26,7 +26,7 @@ El defecto está en cómo se obtienen las decisiones. Una vez aprobadas, convien
 ## Dirección de producto
 
 - Una sola conversación por proyecto. Inicio directo con la idea, acceso a proyectos y ajustes, resumen editable bajo demanda y entrega dentro de la misma conversación. Desaparecen el cuestionario principal y el botón para cambiar a otro asistente.
-- Preguntar sobre consecuencias que la persona pueda juzgar. La IA elige herramientas, arquitectura y pruebas dentro de las restricciones. Mostrar detalles técnicos bajo demanda. Solicitar autorización antes de gastar, publicar o conceder permisos.
+- Preguntar para ayudar a la persona a expresar sus intereses de negocio, sus prioridades creativas y el resultado que espera. La IA resuelve internamente las decisiones técnicas y complejas respetando las restricciones explícitas. Mostrar los detalles técnicos bajo demanda. Solicitar autorización antes de gastar, publicar o conceder permisos.
 - Con **Decide tú**, MasterPilot puede definir también el alcance dentro de los objetivos y restricciones explícitos. Concretar qué entra en la primera versión, qué queda fuera y por qué. El usuario revisa esas elecciones al final y puede corregirlas. La delegación y la aprobación del plan nunca autorizan gastos ni permisos. Solicitar cada autorización por separado.
 - Mantener la aplicación privada y local, el presupuesto sin gasto adicional, los encargos en español e inglés y las tres vías de entrega. Conservar el alcance general con validación inicial profunda en juegos y aplicaciones web.
 - Priorizar ejemplos de uso y resultados observables. Incorporar bocetos controlados cuando ayuden a resolver una ambigüedad visual. El diseño debe describir la experiencia específica incluso sin boceto.
@@ -50,7 +50,9 @@ Los hitos se ejecutan en orden tras acordar el plan. Cada uno termina con una de
 
 - [ ] Definir instrucciones comunes versionadas para el rol de arquitecto, lenguaje sencillo, intención, restricciones, preguntas, recomendaciones, delegación, rectificaciones, límites de autonomía, síntesis y revisión. Añadir instrucciones por operación y contratos de salida. Los adaptadores traducen el protocolo de cada proveedor.
 - [ ] Usar una memoria editable con objetivos, personas, recorridos, reglas, diseño, datos, restricciones, exclusiones, dudas y supuestos. Vincular cada decisión a su origen y registrar si está propuesta, confirmada, delegada, pendiente, en conflicto o sustituida.
-- [ ] Priorizar decisiones creativas y funcionales por su impacto, incertidumbre y dependencias. Antes de preguntar, identificar qué cambiaría en el producto según la respuesta. Si solo cambia la implementación, decidir internamente. Por ejemplo, preguntar si dos personas deben poder reservar la misma hora y resolver internamente cómo evitar conflictos en la base de datos.
+- [ ] Profundizar donde la respuesta ayude a precisar el plan. Identificar qué falta entender sobre el problema, a quién afecta, qué resultado se busca y cómo se reconocerá el éxito. Elegir la siguiente pregunta según lo que la persona ya ha contado, sin imponer una secuencia ni una cantidad fija.
+- [ ] Ante una decisión compleja, identificar qué preferencia del usuario falta conocer. Si varias soluciones sirven a la misma intención, el LLM elige y justifica la más adecuada. Si producen resultados distintos para el usuario, plantear una situación cotidiana y preguntar qué resultado prefiere.
+- [ ] Vincular cada respuesta relevante con la regla, prioridad o criterio de aceptación que concreta. Por ejemplo, si un restaurante quiere reducir las ausencias, preguntar qué debería ocurrir cuando un cliente no confirma a tiempo. Si prefiere liberar la mesa, concretar el plazo y comprobar que la mesa vuelve a estar disponible al vencerlo. El LLM elige cómo programar y verificar esa liberación.
 - [ ] Detectar información ya aportada y distinguir dudas bloqueantes de detalles reversibles. Terminar cuando pueda describirse y probarse el recorrido principal y las decisiones relevantes estén resueltas o delegadas con una elección concreta.
 - [ ] Al rectificar, conservar las decisiones ajenas al cambio, mostrar qué se ha modificado e invalidar únicamente las partes afectadas y la aprobación vigente. Proteger la sesión frente a respuestas tardías o revisiones simultáneas.
 
@@ -100,7 +102,7 @@ Prueba de aceptación del producto, previa a cualquier programa de investigació
 
 - [ ] Preparar el juego de zombis, una aplicación web con reglas y permisos y una herramienta sin interfaz gráfica. Incluir ideas ambiguas, rectificaciones y delegación. Mantener en reserva el enunciado de la herramienta hasta la evaluación para evitar optimizar solo para los ejemplos conocidos.
 - [ ] Comparar MasterPilot, ChatGPT convencional y Codex en modo Plan con la misma idea inicial, respuestas disponibles, presupuesto y límite de tiempo. Documentar modelos y herramientas. Ocultar el origen y uniformar la presentación al evaluar los encargos.
-- [ ] Clasificar cada pregunta por su finalidad y registrar qué decisión cambió. Contar las preguntas técnicas evitables, las repetidas y las que el usuario pudo responder en términos creativos o funcionales. Separar las autorizaciones de gastos y permisos de las preguntas de producto.
+- [ ] Revisar qué objetivo de negocio, preferencia creativa o regla funcional aclaró cada pregunta y dónde quedó reflejada en el encargo. Comparar dos entrevistas sobre el mismo producto con prioridades distintas y comprobar que cambian las preguntas, los requisitos y las pruebas pertinentes. Detectar preguntas repetidas y elecciones técnicas trasladadas al usuario. Evaluar aparte las autorizaciones de gastos y permisos.
 - [ ] Medir el tiempo activo y los pasos manuales desde la idea hasta disponer de un repositorio utilizable, incluidos copiar archivos, organizar documentos o completar instrucciones. Verificar que se conservan los requisitos críticos y que el agente puede empezar sin reconstruir el encargo.
 - [ ] Entregar cada resultado al mismo agente ejecutor en entornos limpios y con una única instrucción equivalente. Comprobar el resultado ejecutable con pruebas preparadas previamente. Usar cuentas y recursos autorizados dentro del presupuesto. Si falta acceso a una alternativa, dejar la comparación pendiente.
 - [ ] Probar también el recorrido real hasta ZIP, prompt y repositorio GitHub privado autorizado. Validar instalación limpia, recuperación de datos y documentación local.
@@ -137,11 +139,11 @@ Conservar los contratos de medición, las pruebas Python, la distinción entre d
 - [ ] Construir el panel de investigación y revisar el diseño de las doce ejecuciones antes de seleccionar los tres proyectos.
 - [ ] Realizar los ensayos y elaborar el informe y la presentación a partir de evidencia autorizada.
 
-## Acuerdos y decisión pendiente
+## Acuerdos de producto
 
 | Decisión | Estado y criterio |
 |---|---|
-| ¿Cuándo preguntar antes de que el usuario delegue? | **Pendiente.** Se propone preguntar solo cuando la respuesta cambie la experiencia o una función importante. |
+| ¿Cuándo preguntar? | **Acordado.** Cuando ayude a profundizar en la idea, entender los intereses de negocio o precisar la experiencia y el comportamiento esperado. El LLM resuelve las decisiones técnicas y complejas incluso sin delegación expresa. |
 | ¿Qué ocurre si delega? | **Acordado.** MasterPilot puede definir el alcance y presentarlo para revisión final. Gastos y permisos se confirman por separado. |
 | ¿Qué software validar primero? | **Acordado.** Software general con pruebas profundas en juegos y aplicaciones web. |
 | ¿Qué se revisa antes de entregar? | **Acordado.** Resumen editable, ejemplos y bocetos cuando aclaren dudas. |
