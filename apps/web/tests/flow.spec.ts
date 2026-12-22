@@ -121,6 +121,7 @@ test("idea, adaptive interview, review, revision, export and reload", async ({
 
 test("keyboard navigation and blank-response feedback", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "¿Qué quieres crear?" })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("link", { name: "Ir al contenido" }),
