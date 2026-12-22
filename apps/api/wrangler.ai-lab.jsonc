@@ -1,0 +1,15 @@
+{
+  "name": "masterpilot-ai-lab",
+  "main": "src/lab.ts",
+  "compatibility_date": "2026-12-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {"AI_LAB_PROVIDER": "mock"},
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "masterpilot-ai-lab",
+    "database_id": "00000000-0000-0000-0000-000000000002",
+    "migrations_dir": "drizzle"
+  }]
+}

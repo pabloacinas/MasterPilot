@@ -23,3 +23,4 @@ export const measurementSchema = z.discriminatedUnion("source", [
   z.object({ source: z.enum(["measured", "declared", "estimated"]), value: z.number().finite().nonnegative() }),
 ]);
 export type Measurement = z.infer<typeof measurementSchema>;
+export * from "./ai.ts";

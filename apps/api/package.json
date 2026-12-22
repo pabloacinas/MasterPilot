@@ -8,7 +8,12 @@
     "build": "tsc --noEmit && wrangler deploy --dry-run --outdir dist",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "ai:prepare": "node scripts/prepare-lab.mjs",
+    "ai:migrate": "wrangler d1 migrations apply DB --local --config wrangler.ai-lab.jsonc",
+    "ai:lab": "wrangler dev --local --ip 127.0.0.1 --port 8790 --config wrangler.ai-lab.jsonc --env-file .dev.vars.ai-lab",
+    "ai:live": "wrangler dev --local --ip 127.0.0.1 --port 8790 --config wrangler.ai-live.example.jsonc --env-file .dev.vars.ai-lab",
+    "ai:benchmark": "node --env-file=.dev.vars.ai-lab scripts/benchmark.ts"
   },
   "dependencies": {
     "@masterpilot/contracts": "0.2.0",
@@ -22,4 +27,3 @@
     "drizzle-kit": "^0.31.11"
   }
 }
-
