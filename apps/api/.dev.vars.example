@@ -1,2 +1,0 @@
-# Local Worker secrets will be added only by the sprint that consumes them.
-# Copy this example to .dev.vars if needed. Never commit actual secrets.

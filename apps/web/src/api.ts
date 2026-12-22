@@ -1,0 +1,55 @@
+export const errorMessages: Record<string, string> = {
+  authorization_required: "Comprueba la clave y la autorización del proveedor.",
+  invalid_configuration:
+    "Revisa la URL y el nombre del modelo. Es posible que el modelo ya no esté disponible.",
+  provider_unavailable:
+    "El proveedor no respondió. Puedes volver a intentarlo sin perder el progreso.",
+  quota_exhausted:
+    "Has alcanzado el límite del proveedor. El progreso está guardado.",
+  invalid_response:
+    "El modelo devolvió una respuesta que no cumple el formato esperado. Puedes reintentarlo.",
+  provider_models_unavailable:
+    "El proveedor no permite consultar sus modelos. Puedes escribir su identificador manualmente.",
+  api_key_required:
+    "Introduce una clave para este proveedor o cuando cambies su endpoint.",
+  github_cli_not_authenticated:
+    "La CLI de GitHub no está autenticada. Ejecuta gh auth login en tu terminal o introduce un token.",
+  github_http_401: "GitHub no aceptó la credencial.",
+  github_http_403: "La credencial de GitHub no tiene los permisos necesarios.",
+  github_http_422:
+    "GitHub rechazó el nombre o los datos del repositorio. Comprueba si ya existe.",
+  github_not_connected: "Conecta GitHub primero.",
+  unresolved_decisions:
+    "Resuelve todas las decisiones pendientes antes de aprobar.",
+  approval_required: "Aprueba el encargo para preparar su entrega.",
+  session_archived: "Restaura el proyecto archivado para continuar.",
+  session_changed: "El encargo cambió. Vuelve a revisar la versión actual.",
+  clarification_required:
+    "Hay decisiones contradictorias. Resuélvelas antes de generar el plan.",
+};
+
+export async function api<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
+  const response = await fetch("/api" + path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const result = await response
+    .json()
+    .catch(() => ({ error: { code: "provider_unavailable" } }));
+  if (!response.ok) {
+    const code = result.error?.code ?? "request_failed";
+    throw new Error(
+      errorMessages[code] ??
+        "No se pudo completar la operación. Comprueba la conexión e inténtalo de nuevo.",
+    );
+  }
+  return result as T;
+}
+
+export const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : "No se pudo completar la operación.";

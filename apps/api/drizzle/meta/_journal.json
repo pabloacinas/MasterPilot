@@ -15,6 +15,34 @@
       "when": 1797973058678,
       "tag": "0001_minor_mockingbird",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797975943382,
+      "tag": "0002_dapper_chameleon",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797976195670,
+      "tag": "0003_steep_wolfpack",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797976864854,
+      "tag": "0004_wooden_king_cobra",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797976996962,
+      "tag": "0005_equal_silver_samurai",
+      "breakpoints": true
     }
   ]
 }

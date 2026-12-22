@@ -30,6 +30,7 @@ test("idea, adaptive interview, review, revision, export and reload", async ({
 }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
+  await page.route("**/api/github/status",route=>route.fulfill({json:{connected:false,login:null,mode:null}}));
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "¿Qué quieres crear?" }),
@@ -120,6 +121,7 @@ test("idea, adaptive interview, review, revision, export and reload", async ({
 });
 
 test("keyboard navigation and blank-response feedback", async ({ page }) => {
+  await page.route("**/api/github/status",route=>route.fulfill({json:{connected:false,login:null,mode:null}}));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "¿Qué quieres crear?" })).toBeVisible();
   await page.keyboard.press("Tab");
@@ -134,6 +136,7 @@ test("keyboard navigation and blank-response feedback", async ({ page }) => {
 test("drafts survive reload and selection keeps free details", async ({
   page,
 }) => {
+  await page.route("**/api/github/status",route=>route.fulfill({json:{connected:false,login:null,mode:null}}));
   await page.goto("/");
   await page.getByLabel("Describe tu idea").fill("Aplicación para mi equipo");
   await page.reload();

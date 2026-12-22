@@ -1,22 +1,31 @@
 # Registro de progreso
 
-Plan vigente: PLAN.md. Contexto anterior: docs/contexto-maestro-v2.md. El prototipo local previo (commit 49bab1a) es una referencia de UI y trazabilidad, no la aceptación de ningún sprint integral.
+El plan vigente es PLAN.md (revisión local del 22-12-2026). El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.
 
-| Hito | Estado | Evidencia |
+| Hito | Estado | Evidencia y pendientes |
 |---|---|---|
-| Sprint 0 | Aceptado localmente | Monorepo, D1, compilación, 11 Vitest, 12 Playwright, 2 pytest; CI remoto configurado |
-| Sprint 1 | En progreso | Requiere validar IA real, cuota y calidad; no se presuponen credenciales |
-| Sprint 2–12 | Pendientes | Criterios de PLAN.md |
-| Fase 13 | Pendiente de producto y selección de proyectos | Tres proyectos y 12 ejecuciones |
-| Fase 14 | Pendiente de resultados | Informe y demostración |
+| Sprint 0 | Aceptado localmente | Monorepo, SQLite, migraciones, CI, pruebas y contexto versionado. |
+| Sprint 1 | Recorrido inicial comprobado | Gemini gratuito ejecutado en ES y EN; perfiles protegidos, reintentos, métricas, validación; medir consumo y calidad en mas casos. |
+| Sprint 2 | En progreso | Proyectos locales con creación, renombrado, duplicación, archivo, borrado; conexiones IA/GitHub, tema y preferencias. Resta refinamiento e interfaz completamente bilingue. |
+| Sprint 3/4 | Primer recorrido funcional | Extracción, preguntas, conflictos, aclaraciones, tareas y pruebas con referencias. Resta memoria completa, grafo persistente, prioridades y edición avanzada. |
+| Sprint 5 | Pendiente | Bocetos navegables controlados. |
+| Sprint 6 | Inicial | Arquitectura generada y justificada; resta biblioteca de patrones y validación profunda. |
+| Sprint 7 | Pendiente | Catálogo de agentes y predicciones. |
+| Sprint 8 | Primer recorrido funcional | Aprobación inmutable, ZIP, prompt y creación privada con GitHub API. Escritura externa validada simulada. Resta entrega integral y prueba real por acción del operador. |
+| Sprint 9-12 | Pendientes | Observación, evaluación, aprendizaje, investigación y version local reproducible. |
+| Fase 13 | Pendiente | Selección de tres casos y 12 ejecuciones reales. |
+| Fase 14 | Pendiente | Informe y análisis a partir de resultados reales. |
 
-## Decisiones de implementación
+## Evidencia de IA real gratuita
 
-- Plan integral prevalece sobre alcance provisional. Mantener prototipo local funcional mientras se prepara base; chat y plataforma integral se desarrollarán en sus sprints.
-- Repositorio remoto verificado como privado el 22-12-2026.
-- Workers AI Free (10.000 neuronas UTC/día) vigente según documentación consultada. Llama 3.3 70B sigue disponible; tarifa publicada 26.668 neuronas/M tokens de entrada y 204.805 neuronas/M tokens de salida. Son valores de referencia, no consumo medido.
-- Node 24, npm 11, Python 3.11, Codex CLI y Gemini CLI disponibles. Las variables de acceso Cloudflare/OpenRouter no están configuradas; se comprobará autenticación antes de inferencia real.
+Fecha: 22-12-2026. Perfil Gemini 3.5 Flash-Lite, clave gratuita. Dos casos ficticios, registrados como sintéticos; excluidos de ensayos reales.
 
-## Sprint 0 — verificación
+- Español, reservas de mesas: detectó una contradicción y se detuvo. Tras aclarar la aceptación expresa, generó cuatro requisitos, cuatro tareas y cuatro pruebas, cero conflictos y preguntas pendientes. Se aprobó una version y se recuperaron nueve archivos de entrega por API local.
+- Inglés, gestion de almacén: se reanudó tras un fallo temporal, cinco requisitos, cinco tareas y cinco pruebas, tres preguntas pendientes. Se verificó el bloqueo de la aprobación hasta resolverlas.
+- Se registran tokens y latencia reportados por el proveedor por cada paso. No hay suficientes casos para estimar calidad o capacidad general.
+- ApiMart: consulta autenticada de catálogo (250 modelos); no se realizó inferencia con credito.
+- GitHub: sesión CLI local conectada y usuario comprobado. Creacion privada, árbol, commit e idempotencia probados con respuestas simuladas; no se creó un repositorio externo de prueba.
 
-Criterio local cumplido. D1 emulada y dry-run del paquete de producción, más pruebas en TESTING.md. CI activada por commits a main y PR. Los cuatro avisos moderados de npm audit afectan a la cadena de herramientas de desarrollo drizzle-kit → @esbuild-kit → esbuild 0.18.20; el árbol de producción no tiene avisos. Se mantuvo la versión estable y no se utiliza el servidor de desarrollo de ese esbuild. Revisar actualización antes de Sprint 11.
+## Costes y almacenamiento
+
+Los servicios Cloudflare fueron retirados de la ruta activa al cambiar el alcance. SQLite, secretos cifrados y mediciones quedan en el ordenador. Solo se llama a proveedores con credito mediante confirmación explicita en la interfaz. Ningún secreto se incluye en el repositorio ni en las entregas. Impeccable y Frontend Design siguen disponibles a nivel de repositorio.

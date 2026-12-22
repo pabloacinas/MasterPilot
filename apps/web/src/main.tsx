@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AiWorkspace } from "./ai-workspace.tsx";
+import { Connections, GithubPublish } from "./connections.tsx";
+import { usePreferences } from "./preferences.ts";
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -15,6 +19,7 @@ import {
   MessageSquare,
   Route,
   Sparkles,
+  Settings,
 } from "lucide-react";
 import { strToU8, zipSync } from "fflate";
 import {
@@ -137,8 +142,12 @@ function responseFromDecision(
   };
 }
 function App() {
+  const theme=usePreferences(state=>state.theme);
+  useEffect(()=>{const media=window.matchMedia("(prefers-color-scheme: dark)");const apply=()=>{document.documentElement.dataset.theme=theme==="system"?(media.matches?"dark":"light"):theme;};apply();media.addEventListener("change",apply);return()=>media.removeEventListener("change",apply);},[theme]);
   const [initial] = useState(getInitial);
   const [project, setProject] = useState<Project | null>(initial.project);
+  const [panel,setPanel]=useState<"project"|"ai"|"settings">("project");
+  const [aiVisited,setAiVisited]=useState(false);
   const [stage, setStage] = useState<Stage>(
     initialStage(initial.project, initial.draft),
   );
@@ -184,6 +193,7 @@ function App() {
     }
   }, [project, idea, stage, editing, responses, initial.error]);
   function go(to: Stage, returnTo?: string) {
+    setPanel("project");
     setStage(to);
     setError("");
     setNotice("");
@@ -278,6 +288,8 @@ function App() {
       setNotice("El navegador no permitió copiar. Puedes descargar PROMPT.md.");
     }
   }
+  function openPanel(next:"ai"|"settings"){if(next==="ai")setAiVisited(true);setPanel(next);requestAnimationFrame(()=>{window.scrollTo({top:0});document.querySelector<HTMLElement>(".integration-screen h1:not([hidden] *)")?.focus();});}
+  const utilityNav=(mobile:boolean)=><nav className={mobile?"utility-mobile":"utility-desktop"} aria-label="Herramientas"><button className={"utility-button "+(panel==="ai"?"active":"")} aria-current={panel==="ai"?"page":undefined} aria-label="Asistente de IA" onClick={()=>openPanel("ai")}><Sparkles size={19}/><span>Asistente de IA</span></button><button className={"utility-button "+(panel==="settings"?"active":"")} aria-current={panel==="settings"?"page":undefined} aria-label="Conexiones y ajustes" onClick={()=>openPanel("settings")}><Settings size={19}/><span>Ajustes</span></button></nav>;
   return (
     <div className="app">
       <a className="skip" href="#main">
@@ -306,7 +318,7 @@ function App() {
               Master<span className="brand-accent">Pilot</span>
             </span>
           </a>
-          <span className="mobile-mode">Modo local sin IA</span>
+          {utilityNav(true)}
         </div>
         <div className="rail-project">
           <span className="rail-label">Tu proyecto</span>
@@ -331,12 +343,12 @@ function App() {
               <button
                 key={id}
                 type="button"
-                className={"step " + (id === stage ? "active" : "")}
+                className={"step " + (panel==="project"&&id === stage ? "active" : "")}
                 aria-label={
                   (name === short ? name : name + " / " + short) +
                   (done ? ", completada" : !accessible ? ", pendiente" : "")
                 }
-                aria-current={id === stage ? "step" : undefined}
+                aria-current={panel==="project"&&id === stage ? "step" : undefined}
                 disabled={!accessible}
                 onClick={() => go(id)}
               >
@@ -354,11 +366,12 @@ function App() {
             );
           })}
         </nav>
+        {utilityNav(false)}
         <footer className="rail-footer">
           <span className="local-dot" />
           <div>
             <strong>Modo local</strong>
-            <small>Motor guiado · sin conexión a IA</small>
+            <small>Datos privados en este ordenador</small>
           </div>
         </footer>
       </aside>
@@ -371,11 +384,11 @@ function App() {
               className="breadcrumb-prefix"
               aria-hidden="true"
             />
-            <strong>{stages[step].name}</strong>
+            <strong>{panel==="settings"?"Conexiones":panel==="ai"?"Asistente IA":stages[step].name}</strong>
           </div>
           <div className="save-label" role="status">
             <span className="save-dot" />
-            {savedError
+            {panel!=="project"?"Entorno local":savedError
               ? "Sin guardar"
               : project || idea.trim()
                 ? "Guardado localmente"
@@ -387,7 +400,9 @@ function App() {
             {savedError}
           </p>
         )}
-        <div className="workspace">
+        {panel==="settings"&&<Connections/>}
+        {aiVisited&&<div hidden={panel!=="ai"}><AiWorkspace initialIdea={idea} onSettings={()=>openPanel("settings")}/></div>}
+        {panel==="project"&&<div className="workspace">
           <section className="work">
             {stage === "idea" && (
               <>
@@ -764,6 +779,7 @@ function App() {
                     </div>
                   </div>
                 </div>
+                <GithubPublish files={exportFiles} onSettings={()=>openPanel("settings")}/>
                 <div className="handoff">
                   <GitBranch size={21} aria-hidden="true" />
                   <div>
@@ -919,7 +935,7 @@ function App() {
               <p>Tu borrador se guarda en este navegador.</p>
             </div>
           </aside>
-        </div>
+        </div>}
       </main>
     </div>
   );
@@ -1088,4 +1104,5 @@ function QuestionForm({
     </form>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const queryClient=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:15000},mutations:{retry:false}}});
+createRoot(document.getElementById("root")!).render(<QueryClientProvider client={queryClient}><App/></QueryClientProvider>);

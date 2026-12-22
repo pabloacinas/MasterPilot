@@ -35,3 +35,7 @@ test-results/
 __pycache__/
 .pytest_cache/
 *.pyc
+.masterpilot-local/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

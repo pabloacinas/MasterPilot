@@ -4,26 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787",
-    "build": "tsc --noEmit && wrangler deploy --dry-run --outdir dist",
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "ai:prepare": "node scripts/prepare-lab.mjs",
-    "ai:migrate": "wrangler d1 migrations apply DB --local --config wrangler.ai-lab.jsonc",
-    "ai:lab": "wrangler dev --local --ip 127.0.0.1 --port 8790 --config wrangler.ai-lab.jsonc --env-file .dev.vars.ai-lab",
-    "ai:live": "wrangler dev --local --ip 127.0.0.1 --port 8790 --config wrangler.ai-live.example.jsonc --env-file .dev.vars.ai-lab",
-    "ai:benchmark": "node --env-file=.dev.vars.ai-lab scripts/benchmark.ts"
+    "db:migrate:local": "tsx src/db/migrate-local.ts"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.13",
     "@masterpilot/contracts": "0.2.0",
-    "hono": "^5.0.5",
-    "drizzle-orm": "^0.45.0"
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.0",
+    "hono": "^5.0.5"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261217.1",
-    "@cloudflare/vitest-plugin": "^1.13.2",
-    "wrangler": "^4.177.0",
-    "drizzle-kit": "^0.31.11"
+    "@types/better-sqlite3": "^9.6.0",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.16"
   }
 }

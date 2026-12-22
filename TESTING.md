@@ -1,19 +1,20 @@
-# Verificación del plan integral
+# Verificación
 
-El historial previo del prototipo está en [docs/prototipo-verificacion.md](docs/prototipo-verificacion.md).
+[Historial del prototipo](docs/prototipo-verificacion.md).
 
-## Sprint 0
+## Versión experimental local
 
-| Comprobación | Resultado local |
+| Comprobacion | Resultado |
 |---|---|
-| Vitest (contratos, dominio y Worker real emulado) | 11 pruebas aprobadas |
-| Playwright (4 viewports) | 12 pruebas aprobadas |
-| pytest (contratos de medición) | 2 aprobadas |
-| TypeScript, Vite, bundle Worker | correctos |
-| D1 local y migración Drizzle | correcta |
-| Health API directo y mediante proxy Vite | 200 con D1 disponible |
-| Dry-run producción (Worker y Static Assets) | correcto, sin publicación |
-| Impeccable fuente y URL de escritorio | 0 hallazgos |
-| npm audit producción | sin vulnerabilidades detectadas |
+| Vitest | 17 pruebas de contratos, dominio, proveedores, SQLite, aprobación y GitHub |
+| Playwright | 20 pruebas en escritorio, tablet y dos anchos móviles |
+| pytest | 2 pruebas de contratos de medicion |
+| TypeScript y Vite | Compilación correcta |
+| SQLite | Migraciones locales y pruebas en memoria |
+| Gemini gratuito | Dos casos sintéticos en ES y EN; conflicto, reanudación y aprobación verificados |
+| GitHub | Identidad real comprobada y publicación privada simulada |
+| ApiMart | Catálogo de modelos consultado; cero inferencias de credito |
 
-El prototipo conservó su comportamiento y se inspeccionaron capturas generadas por Playwright sin cambios funcionales ni de rediseño. Las capturas son locales y excluidas de Git. Los siguientes sprints añadirán sus propios criterios y evidencias.
+La interfaz se revisó con Impeccable, dos evaluaciones independientes y capturas reales. Se corrigieron los defectos prioritarios: conservación de borradores al cambiar de proveedor, foco al abrir proyectos, información de facturación y datos enviados, errores de consulta, estado de aprobación y preguntas pendientes. Se comprobaron tema claro y oscuro con axe en los cuatro anchos. Las capturas son locales y estan excluidas de Git.
+
+Las pruebas automatizadas simulan las llamadas externas y utilizan credenciales ficticias; no consumen créditos de proveedores ni crean repositorios reales.

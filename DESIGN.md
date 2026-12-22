@@ -133,4 +133,12 @@ Radio 6px para controles (facilita identificar superficies interactivas), 8px ú
 
 ## Estado y alcance del sistema visual
 
-Este documento describe los tokens de la interfaz de referencia local, conservada durante Sprint 0. La plataforma pública, el chat adaptativo, preferencias y tema oscuro se definirán y verificarán en Sprint 2 y los sprints de interfaz correspondientes. Tailwind se integra con sus capas de tema y utilidades sin aplicar un reset al prototipo existente.
+Este documento describe los tokens de la interfaz de referencia local, conservada durante Sprint 0. El espacio experimental local incorpora preferencias y tema oscuro; el chat adaptativo se ampliará en los sprints correspondientes. Tailwind se integra con sus capas de tema y utilidades sin aplicar un reset al prototipo existente.
+
+## Conexiones y asistente experimental local
+
+Dentro del mundo visual existente, las conexiones son una superficie de operación. La selección de proveedor y el estado de GitHub se muestran como filas legibles y formularios claros junto a acciones de edición y prueba. Se distinguen las claves introducidas de la información pública del perfil; los secretos se solicitan en campos de contraseña y nunca se muestran una vez guardados. La autorización de créditos aparece junto a la acción que puede consumirlos. La interfaz de IA muestra el estado, preguntas, conflictos, borrador de requisitos, plan provisional y métricas cuando se conocen. Los flujos de trabajo siguen siendo de una sola columna en móvil, con navegación compacta de IA y ajustes. Las referencias funcionales son las páginas de claves de Google AI Studio, OpenRouter y los ajustes de credenciales de GitHub; se adapta su claridad de estados a la identidad propia de MasterPilot.
+
+## Tema oscuro
+
+El tema oscuro utiliza las mismas proporciones y jerarquías que el tema claro. Fondo #16272F, superficie #223944, texto principal #E8F0EE, texto secundario #B5C8CA, divisor #405B62, acción #B4E3D8, acción hover #91CDBC, superficie de selección #30524F, borde de control #799C9B, advertencia #E2BC73 y error #F7A5A5. La preferencia puede seguir el sistema operativo.

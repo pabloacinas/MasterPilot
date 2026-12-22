@@ -8,49 +8,43 @@ web
 
 ## Stack
 
-React, TypeScript, Vite, Tailwind CSS, Lucide, TanStack Query y Zustand; Hono sobre Cloudflare Workers y Static Assets; D1 y Drizzle, Better Auth (Google y GitHub), Cloudflare Queues, Workers AI, OpenRouter OAuth PKCE, GitHub Apps/REST, Python con pandas y scikit-learn; Zod y Pydantic, Vitest, Playwright, pytest y GitHub Actions.
+React, TypeScript, Vite, Tailwind, Lucide, TanStack Query y Zustand; Hono sobre Node local, Drizzle y SQLite; proveedores de IA mediante adaptadores para API de Gemini, OpenAI compatible y Anthropic; integración GitHub REST y sesión GitHub CLI/PAT local; Python/pandas/scikit-learn, Zod/Pydantic, Vitest, Playwright, pytest y GitHub Actions.
 
 ## Users
 
-Personas con poca experiencia técnica y desarrolladores que quieran delegar el desarrollo. Android y escritorio, con español e inglés.
+En esta etapa, Pablo actúa como único investigador, probando el producto desde su ordenador. La experiencia futura puede servir a personas sin perfil técnico y desarrolladores, pero no se publicará ni tendrá registro abierto.
 
 ## Product Purpose
 
-Servicio web público con registro abierto que transforma ideas de software de cualquier tipo (validación inicial especialmente profunda en aplicaciones web) en proyectos listos para agentes externos autónomos. Éxito medido por fidelidad a intención, autonomía, esfuerzo humano, coste observable y calidad técnica.
+Herramienta experimental privada que transforma ideas de software de cualquier tipo en proyectos listos para agentes externos autónomos, para estudiar fidelidad, autonomía, esfuerzo humano, consumo y calidad técnica.
 
 ## Positioning
 
-Descubrimiento, registro de decisiones, validación funcional, arquitectura, planificación, recomendación de agentes y entregables trazables. El agente externo ejecuta; MasterPilot observa pasivamente con autorización. Aprenderá a mejorar predicciones y recomendaciones con datos autorizados y aprobación humana.
+Descubrimiento, registro de decisiones, validación funcional, arquitectura, planificación, recomendación de agentes y entregables trazables. El agente externo ejecuta; MasterPilot observa pasivamente con autorización. Aprendizaje predictivo con datos autorizados y aprobación humana.
 
 ## Operating Context
 
-Idea → chat adaptativo y ficha editable → especificación y bocetos navegables → aprobación explícita → arquitectura y agentes → entregables GitHub/ZIP/prompt → ejecución externa → observación y evaluación autorizadas → dataset y aprendizaje. La persona puede responder libremente, delegar o rectificar.
+El investigador configura su proveedor de IA y GitHub desde ajustes. Idea → chat y ficha editable → especificación y bocetos → aprobación → arquitectura y agentes → entregables → ejecución externa → observación y evaluación → dataset y aprendizaje.
 
 ## Capabilities and Constraints
 
-- Registro público, cuentas aisladas, PWA adaptable, modo claro y oscuro y preferencias.
-- Memoria estructurada con historia, procedencia, contradicciones, estados confirmada, propuesta, delegada, pendiente y sustituida.
-- Grafo lógico para decisiones, requisitos, escenarios, componentes, tareas, pruebas y evidencias.
-- Bocetos seguros desde descripción estructurada, con estados y alternativa para software sin UI.
-- Arquitecturas justificadas, recomendaciones de agentes compatibles y predicciones conservadoras.
-- Tres entregas equivalentes, permisos GitHub de preparación separados de observación.
-- Observación pasiva, evaluación reproducible, datasets versionados y publicación/reversión de predictores aprobados por humano.
-- Presupuesto cero adicional. Workers AI con cuota compartida y OpenRouter con cuenta propia explícitamente autorizada; conservar progreso al agotarse cuota.
-- Código permanentemente privado; servicio público; privacidad, consentimiento, eliminación de datos y administración restringida.
-- Fases experimentales después del lanzamiento, con 12 ejecuciones inicialmente. Los proyectos requieren selección posterior.
+- Aplicación local y datos locales, sin registro público, servicio multiusuario ni despliegue Cloudflare.
+- Configurar claves de Gemini, OpenAI-compatible (OpenAI, ApiMart u otros), Anthropic. Seleccionar modelo, endpoint, proveedor y confirmar si requiere créditos. Persistir claves protegidas en el backend, nunca exponerlas ni versionarlas.
+- Conectar GitHub explícitamente y crear repositorios privados desde entrega, con observación posterior separada.
+- Memoria editable, trazabilidad, bocetos seguros, propuestas técnicas justificadas y selección de agentes verificables.
+- ZIP, prompt y repositorio privado equivalentes.
+- Observación autorizada, evaluación reproducible, datos versionados y predictores aprobados por humano.
+- Priorizar API gratuitas y evitar llamadas pagadas sin autorización. No usar credenciales en pruebas ordinarias.
+- Tres proyectos y 12 ejecuciones por seleccionar posteriormente.
 
 ## Brand Commitments
 
-Nombre MasterPilot. Voz directa, humana y clara, en español e inglés. Sin promesas comerciales ni métricas inventadas. La dirección visual inicial se encuentra en DESIGN.md; se evolucionará en Sprint 2 con ambas skills.
+Nombre MasterPilot. Voz directa, humana y clara; español e inglés. La interfaz mantiene continuidad con los tokens de DESIGN.md y evoluciona hacia el flujo experimental.
 
 ## Product Principles
 
-- La intención del usuario dirige el plan.
-- Resolver decisiones funcionales de alto impacto antes de implementar.
-- Minimizar coordinación humana.
-- Rastrear y verificar decisiones, requisitos, tareas y pruebas.
-- Mantener portabilidad, transparencia sobre capacidades y límites, y control humano sobre datos, presupuesto y aprendizaje.
+Intención del usuario, decisiones funcionales de alto impacto, coordinación mínima, trazabilidad, portabilidad, transparencia y control humano sobre datos, presupuesto y aprendizaje.
 
 ## Accessibility & Inclusion
 
-Adaptabilidad desde Android y escritorio, interacción por teclado y táctil, contraste y foco visibles, lenguaje claro, errores recuperables, movimiento reducido y modos claro/oscuro.
+Interacción por teclado y táctil, adaptabilidad, contraste y foco visibles, lenguaje claro, errores recuperables y movimiento reducido.
