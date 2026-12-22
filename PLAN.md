@@ -1,190 +1,129 @@
-# MasterPilot — Plan experimental local
+# MasterPilot — Plan de producto conversacional
 
-Revisión de alcance acordada el 22-12-2026. El propietario utilizará MasterPilot como herramienta experimental privada en su ordenador. El [plan integral anterior](docs/plan-publico-2026-12-22.md) conserva los criterios funcionales y experimentales que siguen vigentes; las condiciones de servicio público se sustituyen por las decisiones siguientes.
+**Propuesta del 23 de diciembre de 2026 · Pendiente de acordar con Pablo.** El desarrollo queda en pausa hasta revisar este plan. La fase 1 concentra el trabajo de producto. La fase 2 queda aplazada hasta una decisión expresa.
 
-| Aspecto | Decisión vigente |
+## Qué debe conseguir
+
+Una persona sin conocimientos de programación describe una idea, entiende las decisiones que cambiarán su experiencia y puede comprobar qué va a recibir. MasterPilot descubre omisiones relevantes, resuelve las decisiones delegadas y entrega a un agente externo un proyecto que pueda implementar y verificar con una sola instrucción inicial.
+
+La ventaja buscada frente a ChatGPT y Codex en modo Plan es **mayor fidelidad a la intención con menos esfuerzo del usuario**. Mantener el hilo al rectificar, descubrir un problema antes de desarrollar y convertir expectativas vagas en pruebas observables son beneficios que hay que demostrar. La cantidad de preguntas, archivos o llamadas al modelo carece de valor por sí sola.
+
+## Diagnóstico comprobado
+
+En [MasterPilot 1bc2481](https://github.com/pabloacinas/MasterPilot/tree/1bc248102787a6aa98cd40141debf08dad41ec50) hay dos recorridos independientes.
+
+- La [pantalla principal](apps/web/src/main.tsx) abre el panel `project`, conserva datos en el navegador y llama a `newProject`, `questions`, `approve` y `documents` del [motor antiguo](packages/domain/src/engine.ts). Cada pregunta se convierte en un requisito, una tarea y una prueba. La secuencia de preguntas determina las dependencias.
+- El [asistente](apps/web/src/ai-workspace.tsx) utiliza sesiones SQLite y dos operaciones de IA, descubrimiento y plan. Ya comparte instrucciones entre adaptadores, pero el [contrato actual](packages/contracts/src/ai.ts) solo exige descripciones breves de componentes, tareas y pruebas. El [exportador](apps/api/src/ai/export.ts) todavía genera instrucciones de planificación genéricas. Convertir ese panel en portada dejaría estos problemas abiertos.
+- Las pruebas de [flujo principal](apps/web/tests/flow.spec.ts) y [conexiones](apps/web/tests/connections.spec.ts) recorren caminos distintos. Los 40 resultados previos acreditan comprobaciones parciales. Falta demostrar que la inteligencia interviene desde la primera idea y mejora el contenido entregado.
+- La ruta de GitHub acepta archivos suministrados por el navegador. La aprobación y la procedencia deben comprobarse en el servidor para todas las entregas.
+
+### Caso de regresión obligatorio — supervivencia por oleadas
+
+En la [entrega d37925f](https://github.com/pabloacinas/zombies-prueba-masterpilot/tree/d37925f023fc731c3bc831e394f299465c51ac82), se reconstruyó el proyecto a partir de la idea, las decisiones, el identificador y la fecha de aprobación de `masterpilot.json`. El motor antiguo reprodujo **9 de 9 archivos** con los mismos identificadores de objeto Git, sin inferencia. La tarea T-02 pide resolver qué debe hacer el juego. P-02 repite la decisión delegada. Ninguna permite probar una oleada.
+
+El defecto está en cómo se obtienen las decisiones. Una vez aprobadas, conviene que la generación de archivos sea reproducible. Una entrega nueva debe requerir una entrevista, una especificación y una revisión semántica con IA que queden registradas para esa versión.
+
+## Decisiones de producto propuestas
+
+- Una sola conversación por proyecto. Inicio directo con la idea, acceso a proyectos y ajustes, resumen editable bajo demanda y entrega dentro de la misma conversación. Desaparecen el cuestionario principal y el botón para cambiar a otro asistente.
+- Preguntar sobre consecuencias que la persona pueda juzgar. La IA elige herramientas, arquitectura y pruebas dentro de las restricciones. Mostrar detalles técnicos bajo demanda. Solicitar autorización antes de gastar, publicar o conceder permisos.
+- Tratar la delegación como el encargo de decidir. Registrar la elección concreta, sus motivos, consecuencias y posibilidad de rectificación. Una instrucción de “decidir más adelante” deja la decisión abierta.
+- Mantener la aplicación privada y local, el presupuesto sin gasto adicional, los encargos en español e inglés y las tres vías de entrega. Conservar el alcance general con validación inicial profunda en juegos y aplicaciones web.
+- Priorizar ejemplos de uso y resultados observables. Incorporar bocetos controlados cuando ayuden a resolver una ambigüedad visual. El diseño debe describir la experiencia específica incluso sin boceto.
+- Evitar un grafo independiente y una biblioteca exhaustiva de patrones como requisitos previos. Empezar con relaciones explícitas y versiones en SQLite. Incorporar documentación técnica oficial cuando una decisión dependa de compatibilidad, límites o versiones inciertas.
+
+## Fase 1 — Producto funcional
+
+Los hitos se ejecutan en orden tras acordar el plan. Cada uno termina con una demostración desde la interfaz, pruebas de regresión, actualización de evidencias y un commit estable. El primer recorrido completo debe existir antes de ampliar el diseño o añadir más tipos de proyecto.
+
+### 1. Unificar el recorrido y cerrar las vías de entrega antiguas
+
+- [ ] Capturar como caso negativo la entrega de zombis y definir antes del cambio qué fallos debe detectar la nueva versión. Usar datos ficticios en CI.
+- [ ] Hacer que la entrada principal cree o reanude una única sesión persistente. El navegador presenta el estado y la API dirige entrevista, síntesis, revisión, aprobación y entrega.
+- [ ] Retirar el motor de preguntas y documentos antiguos de las nuevas sesiones. Conservar lectura y recuperación de borradores del navegador y sesiones SQLite anteriores. Ofrecer importar sus datos como antecedentes revisables, respetando los originales y evitando duplicados.
+- [ ] Guardar por operación la revisión de entrada, proveedor, modelo, versión de instrucciones, resultado validado y métricas disponibles. Separar simulaciones y pruebas de las sesiones de uso real.
+- [ ] Conservar el borrador ante falta de clave, cuota, desconexión o respuesta inválida. Permitir configurar, cambiar de proveedor o reintentar sin perder respuestas ni duplicar turnos. Impedir que un fallo genere una entrega genérica.
+
+**Aceptación.** Playwright empieza en la portada, sin entrar en un asistente aparte. Una respuesta específica del proveedor de prueba cambia la siguiente pregunta y el paquete final. Con el proveedor desconectado, el borrador se recupera y la aprobación nueva queda bloqueada. Repetir manualmente con Gemini gratuito y comprobar la procedencia de la versión generada.
+
+### 2. Diseñar la entrevista y la memoria del proyecto
+
+- [ ] Definir instrucciones comunes versionadas para el rol de arquitecto, lenguaje sencillo, intención, restricciones, preguntas, recomendaciones, delegación, rectificaciones, límites de autonomía, síntesis y revisión. Añadir instrucciones por operación y contratos de salida. Los adaptadores traducen el protocolo de cada proveedor.
+- [ ] Usar una memoria editable con objetivos, personas, recorridos, reglas, diseño, datos, restricciones, exclusiones, dudas y supuestos. Vincular cada decisión a su origen y registrar si está propuesta, confirmada, delegada, pendiente, en conflicto o sustituida.
+- [ ] Elegir la siguiente pregunta por su impacto, incertidumbre y dependencias. Mostrar una cuestión importante por turno, el motivo, una recomendación contextual y alternativas con consecuencias. Admitir texto libre, varias respuestas en un mensaje, “decide tú” y correcciones espontáneas.
+- [ ] Detectar información ya aportada y distinguir dudas bloqueantes de detalles reversibles. Terminar cuando pueda describirse y probarse el recorrido principal y las decisiones relevantes estén resueltas o delegadas con una elección concreta.
+- [ ] Al rectificar, conservar las decisiones ajenas al cambio, mostrar qué se ha modificado e invalidar únicamente las partes afectadas y la aprobación vigente. Proteger la sesión frente a respuestas tardías o revisiones simultáneas.
+
+**Aceptación.** Dos conversaciones con la misma idea y respuestas diferentes producen preguntas y decisiones diferentes. Una descripción completa permite saltar preguntas. Una persona que delega toda la técnica recibe elecciones justificadas. Una corrección posterior deja de aparecer con su valor anterior en todos los documentos nuevos.
+
+### 3. Simplificar la experiencia de principio a fin
+
+- [ ] Diseñar la conversación y la entrega con Impeccable y Frontend Design. Actualizar PRODUCT.md y DESIGN.md antes de implementar las pantallas. Mantener la navegación por teclado, los temas y el diseño adaptable.
+- [ ] Mostrar en cada momento qué se ha entendido, qué necesita respuesta y qué puede decidir MasterPilot. Permitir editar desde el resumen o el chat sin cambiar de proyecto. Dar acceso al historial sin obligar a leerlo entero.
+- [ ] Presentar una vista previa en lenguaje cotidiano con ejemplos del resultado, exclusiones y decisiones delegadas. Para flujos visuales ambiguos, vincular los bocetos a los requisitos. Para API o terminal, mostrar entradas, salidas y errores.
+- [ ] Simplificar la entrega con una recomendación de uso, la instrucción inicial visible, vista previa de archivos y acciones directas para GitHub privado, ZIP y copia. Indicar el proveedor, los datos enviados y el uso de créditos antes de inferir.
+
+**Aceptación.** Una persona sin experiencia técnica puede iniciar, corregir, reanudar, aprobar y entregar sin elegir frameworks ni leer JSON. Comprobar con una prueba de uso y revisar capturas, foco, accesibilidad, carga, errores y estados vacíos en escritorio, tablet y móvil.
+
+### 4. Convertir las decisiones en un encargo ejecutable
+
+- [ ] Generar una especificación canónica versionada con escenarios normales y excepcionales, reglas, criterios observables y prioridad. Conservar identificadores estables al editar. Relacionar escenarios, decisiones, componentes, tareas y pruebas.
+- [ ] Producir por secciones el diseño funcional y visual, la arquitectura, los contratos, datos, seguridad, instalación y ejecución. Justificar las elecciones y comprobar que respetan la plataforma, el presupuesto y los requisitos. Ajustar el tamaño de las solicitudes al modelo y reanudar desde la última sección válida.
+- [ ] Generar hitos demostrables y tareas con resultado, dependencias reales, criterios de finalización y método de prueba. Incluir una primera versión utilizable y límites de alcance claros.
+- [ ] Derivar de la misma versión README, SPEC, ARCHITECTURE, PLAN, TASKS, AGENTS, TESTING, PROMPT y el manifiesto de trazabilidad. Generar DESIGN, DATABASE y API según las necesidades del proyecto. Excluir secretos e historial privado. Revisar lo que se compartirá antes de publicar.
+- [ ] Preparar una instrucción única que permita comenzar desde un repositorio o ZIP y un prompt autónomo para quien carezca de acceso a los archivos. Incluir cómo ejecutar, comprobar y registrar resultados y cuándo detenerse por un bloqueo real.
+
+**Aceptación.** Si se intercambian las tareas o las pruebas entre el juego y una aplicación de reservas, la revisión detecta la incoherencia. Un cambio de plataforma llega a diseño, arquitectura, tareas y pruebas. Los tres formatos transmiten las mismas decisiones.
+
+### 5. Exigir calidad semántica antes de aprobar
+
+- [ ] Mantener la validación de esquemas, referencias, cobertura obligatoria, duplicados y ciclos. Añadir comprobaciones de versión, secciones incompletas y decisiones delegadas sin resolver.
+- [ ] Ejecutar una revisión separada con IA sobre la intención original, las rectificaciones vigentes y el paquete candidato. Pedir que localice requisitos omitidos, contradicciones, texto intercambiable entre proyectos, decisiones inventadas, tareas vagas, pruebas circulares y dependencias inviables.
+- [ ] Exigir por hallazgo la evidencia, ubicación, gravedad, consecuencia y corrección propuesta. Corregir de forma acotada los problemas técnicos y volver a revisar. Preguntar al usuario solo por ambigüedades que cambien su intención. Si persiste un bloqueo o falla la revisión, guardar el trabajo y explicar cómo continuar.
+- [ ] Vincular el informe a la versión exacta revisada. Permitir aprobar únicamente una versión vigente sin bloqueos. Generar las tres entregas en el servidor a partir de esa versión aprobada. Rechazar archivos arbitrarios, versiones obsoletas o alteradas y operaciones de GitHub sin confirmación.
+
+**Aceptación.** La entrega antigua de zombis debe suspender por falta de mecánicas y criterios comprobables aunque pase la validación estructural. Introducir también errores sutiles en paquetes correctos y verificar que se detectan. Conservar ejemplos válidos para comprobar falsos positivos. Una edición posterior obliga a revisar de nuevo.
+
+### 6. Demostrar una ventaja frente a las alternativas
+
+Prueba de aceptación del producto, previa a cualquier programa de investigación. Documentar los casos, criterios y reglas de comparación antes de ver los resultados.
+
+- [ ] Preparar el juego de zombis, una aplicación web con reglas y permisos y una herramienta sin interfaz gráfica. Incluir ideas ambiguas, rectificaciones y delegación. Mantener en reserva el enunciado de la herramienta hasta la evaluación para evitar optimizar solo para los ejemplos conocidos.
+- [ ] Comparar MasterPilot, ChatGPT convencional y Codex en modo Plan con la misma idea inicial, respuestas disponibles, presupuesto y límite de tiempo. Documentar modelos y herramientas. Ocultar el origen y uniformar la presentación al evaluar los encargos.
+- [ ] Verificar con criterios independientes la fidelidad, los requisitos críticos omitidos, las decisiones injustificadas y la utilidad de las pruebas. Medir el tiempo activo del usuario, las aclaraciones necesarias y los bloqueos del ejecutor.
+- [ ] Entregar cada resultado al mismo agente ejecutor en entornos limpios y con una única instrucción equivalente. Comprobar el resultado ejecutable con pruebas preparadas previamente. Usar cuentas y recursos autorizados dentro del presupuesto. Si falta acceso a una alternativa, dejar la comparación pendiente.
+- [ ] Probar también el recorrido real hasta ZIP, prompt y repositorio GitHub privado autorizado. Validar instalación limpia, recuperación de datos y documentación local.
+
+**Umbral propuesto para acordar.** MasterPilot debe cumplir todos los requisitos críticos de los casos de aceptación sin intervención posterior al arranque. Frente a cada alternativa debe conseguir mayor cumplimiento de las pruebas independientes sin aumentar el tiempo activo del usuario, o igual cumplimiento con al menos un 25 % menos de tiempo activo. Exigir esa mejora en al menos dos de tres casos y ninguna pérdida de requisitos críticos en el tercero. Registrar empates y fallos. Si solo mejora la presentación, la ventaja sigue sin demostrarse. Esta prueba pequeña orienta la decisión de producto y deja abierta la generalización estadística.
+
+## Ejemplo de la diferencia esperada
+
+Para el juego de supervivencia, “en internet en mi propio PC” puede referirse a abrir el navegador localmente o a permitir que otras personas se conecten. Antes de decidir alojamiento, conviene aclarar quién debe poder jugar y desde dónde. Si el usuario ya respondió, reutilizar la respuesta.
+
+Una pregunta útil sería “¿Quieres ver la acción desde los ojos del personaje o desde arriba? Para una primera versión sencilla con controles táctiles recomiendo la vista superior porque permite ver a los enemigos que se acercan por detrás. Si lo que buscas es la sensación de apuntar en primera persona, elegiría esa perspectiva”.
+
+Si el usuario delega, la propuesta debe concretar movimiento, combate, daño, aparición de enemigos, transición entre oleadas, progresión, derrota, reinicio, controles y estilo visual. La referencia sirve para entender preferencias y diseñar una experiencia original.
+
+**Ejemplo de regla propuesta, aún por validar.** Cuando se agotan las apariciones previstas y cae el último enemigo, empieza una pausa de cinco segundos. Después comienza la siguiente oleada una sola vez. La prueba comprueba que la oleada sigue activa mientras queden apariciones pendientes, que el contador avanza una sola vez al terminar la pausa y que reiniciar durante la pausa cancela el avance anterior. Los tiempos y reglas del ejemplo pertenecen al juego hipotético.
+
+## Fase 2 — Investigación aplazada
+
+Conservar los contratos de medición, las pruebas Python, la distinción entre datos reales y sintéticos y las métricas operativas. La fase 1 puede funcionar con un agente externo elegido por el usuario. La conexión con GitHub se limita a la entrega autorizada.
+
+- [ ] Retomar el catálogo, la recomendación de agentes y las predicciones de éxito, consumo y duración.
+- [ ] Diseñar observación pasiva con permisos independientes, telemetría y evaluación automatizada.
+- [ ] Versionar datasets, entrenar y evaluar modelos con aprobación humana y reversión.
+- [ ] Construir el panel de investigación y revisar el diseño de las doce ejecuciones antes de seleccionar los tres proyectos.
+- [ ] Realizar los ensayos y elaborar el informe y la presentación a partir de evidencia autorizada.
+
+## Decisiones abiertas y seguimiento
+
+| Decisión por acordar | Propuesta inicial |
 |---|---|
-| Ejecución | Aplicación web local, sin lanzamiento público |
-| Operador | Único investigador, Pablo |
-| Código y datos | Repositorio GitHub privado y almacenamiento local |
-| IA | Proveedores compatibles con claves introducidas desde la aplicación: Gemini, OpenAI compatible (incluido ApiMart) y otros adaptadores |
-| Coste | Priorizar cuota gratuita; uso de créditos existentes únicamente autorizado por el usuario |
-| GitHub | Conexión interactiva con credenciales locales, crear repositorios privados mediante acción explícita; observación autorizada separada |
-| Arquitectura | Mantener React, Vite, TypeScript, Tailwind, Hono, Drizzle, Zod, Vitest, Playwright, Python/Pydantic/pytest; Node local y SQLite sustituyen los servicios Cloudflare |
-| Autenticación | Sin registro abierto ni OAuth Google/GitHub para entrar a MasterPilot. Conexión GitHub y proveedores desde ajustes. |
-| Idiomas | Español e inglés |
-| Investigación | Conserva los 12 ensayos, evaluación y aprendizaje con aprobación humana |
+| ¿Cuándo interrumpir al usuario? | Solo si la respuesta cambia de forma relevante la experiencia, el alcance o el coste. |
+| ¿Qué ocurre si delega? | Elegir y justificar una opción reversible. Confirmar cambios de alcance importantes, gastos o permisos. |
+| ¿Qué software validar primero? | Admisión general y validación profunda inicial en juegos y aplicaciones web. |
+| ¿Qué se revisa antes de entregar? | Resumen editable y ejemplos de uso. Bocetos para despejar dudas visuales importantes. |
+| ¿Qué demostraría una ventaja clara? | Mejor resultado ejecutable con el mismo esfuerzo o igual resultado con menos esfuerzo. Revisar el umbral del hito 6 antes de medir. |
 
-## Secuencia de sprints
-
-| Sprint | Alcance adaptado |
-|---|---|
-| 0 | Fundamentos monorepo, contexto versionado, pruebas y entorno local. Integración continua privada. |
-| 1 | Proveedores configurables, claves protegidas, respuesta estructurada, recuperación, prueba real gratuita y métricas. |
-| 2 | Espacio personal de proyectos, configuración interactiva IA/GitHub, preferencias, interfaz adaptable y estados de conexión. |
-| 3 | Chat inteligente y memoria editable, historia, contradicciones, priorización y rectificaciones. |
-| 4 | Especificación común, trazabilidad entre decisiones, requisitos, tareas, pruebas y evidencia. |
-| 5 | Bocetos navegables seguros y aprobación explícita. |
-| 6 | Arquitectura automática justificada. |
-| 7 | Selección de agentes, restricciones, catálogo y estimaciones conservadoras. |
-| 8 | Entrega coherente GitHub privado, ZIP y prompt. |
-| 9 | Observación pasiva autorizada, Git/CLI y evaluación. |
-| 10 | Dataset, entrenamiento local y aprobación/reversión de modelos. |
-| 11 | Panel de investigación, seguridad, privacidad, copias y accesibilidad. |
-| 12 | Preparación de una versión experimental local reproducible, documentación y prueba completa en el ordenador del investigador. |
-| 13 | Tras elegir tres proyectos, 12 ejecuciones reales con Codex/Gemini siguiendo el diseño experimental original. |
-| 14 | Informe, análisis y evolución profesional con evidencia real. |
-
-Los criterios funcionales de los sprints 3–11 y fases 13–14 están detallados en el plan integral archivado y se conservan. Se eliminan los criterios de registro abierto, cuenta multiusuario, infraestructura remota, cuotas compartidas, publicación pública y disponibilidad sin ordenador encendido. El progreso real y pendientes se encuentran en docs/PROGRESS.md.
-
-## Checklist de implementación
-
-Estado a 22-12-2026, contrastado con el código y las verificaciones de la versión `77f6f6b`. Una casilla marcada indica que la funcionalidad descrita está implementada, con el alcance indicado. Las casillas pendientes incluyen tanto trabajo por iniciar como funcionalidades parciales que requieren ampliación o validación. Cada sprint se considerará terminado cuando cumpla todos sus criterios de aceptación vigentes.
-
-### Sprint 0 — Fundamentos (completado)
-
-- [x] Repositorio GitHub privado, monorepositorio modular y entorno de desarrollo local.
-- [x] React, TypeScript, Vite, Tailwind, Hono, Node.js, SQLite, Drizzle y contratos Zod compartidos.
-- [x] Contexto, arquitectura, sistema de diseño, plan y registro de progreso versionados.
-- [x] Gestión local de secretos, migraciones de base de datos y configuración de pruebas.
-- [x] Vitest, Playwright, pytest e integración continua en GitHub Actions.
-- [x] Skills Impeccable y Frontend Design instaladas y obligatorias según AGENTS.md.
-- [x] Arranque local, compilación y primera batería de pruebas verificados.
-
-### Sprint 1 — Viabilidad de la inteligencia artificial (funcional, validación pendiente)
-
-- [x] Interfaz común para Gemini nativo, Anthropic nativo y APIs compatibles con OpenAI, incluido ApiMart.
-- [x] Configuración interactiva de claves, URL, modelo y facturación. Almacenamiento cifrado de credenciales.
-- [x] Consulta de modelos, comprobación de conexión y confirmación de operaciones que pueden consumir créditos.
-- [x] Respuestas estructuradas, validación y proveedor simulado para pruebas.
-- [x] Extracción de requisitos, detección de contradicciones y generación de planes con IA real.
-- [x] Recuperación del progreso ante errores de proveedor y registro de latencia y tokens disponibles.
-- [x] Dos recorridos sintéticos gratuitos con Gemini, uno en español y otro en inglés, completados y aprobados.
-- [ ] Ampliar la evaluación de calidad, consumo y latencia a proyectos de distinto tipo y complejidad.
-- [ ] Incorporar límites de consumo configurables y comprobar el comportamiento ante agotamiento de cuota en los escenarios pertinentes.
-
-### Sprint 2 — Plataforma personal de proyectos (en progreso)
-
-- [x] Identidad visual y sistema de diseño documentados.
-- [x] Creación, renombrado, duplicación, archivado y eliminación de proyectos locales.
-- [x] Preferencias de tema claro, oscuro o del sistema, idioma del encargo y proveedor de IA.
-- [x] Configuración y estado de las conexiones con proveedores de IA y GitHub.
-- [x] Interfaz adaptable comprobada mediante Playwright en escritorio, tablet y dos tamaños móviles.
-- [ ] Traducción completa de la interfaz y sus mensajes al inglés.
-- [ ] Información más completa sobre disponibilidad, saldo y consumo de cada proveedor cuando sus APIs la ofrezcan.
-- [ ] Completar el refinamiento de gestión de proyectos, navegación y estados de interfaz.
-
-### Sprint 3 — Entrevista inteligente y memoria (en progreso)
-
-- [x] Entrevista mediante IA con requisitos, preguntas abiertas, contradicciones y supuestos.
-- [x] Respuestas libres y rectificaciones, con historial de aclaraciones, fecha y descubrimiento anterior.
-- [x] Recuperación del contexto y reanudación del análisis, conservando el avance entre sesiones.
-- [x] Bloqueo de aprobación mientras existan contradicciones o preguntas pendientes.
-- [ ] Ficha de proyecto editable con usuarios, funcionalidades, restricciones, decisiones, dudas y supuestos.
-- [ ] Modelo completo de decisiones con procedencia, versiones y estados (confirmada, propuesta, delegada, pendiente, en contradicción o sustituida).
-- [ ] Priorización determinista de preguntas por impacto, incertidumbre y dependencias, evitando repeticiones.
-- [ ] Alternativas comprensibles, recomendaciones justificadas, delegación de decisiones y detección sólida de cuándo avanzar.
-- [ ] Propagación verificable de rectificaciones a todos los elementos afectados y aceptación con conversaciones de distinta complejidad.
-
-### Sprint 4 — Especificación funcional y trazabilidad (en progreso)
-
-- [x] Contratos estructurados para requisitos, arquitectura, tareas, dependencias y pruebas de aceptación.
-- [x] Identificadores y referencias entre requisitos, tareas y pruebas.
-- [x] Detección de referencias inválidas, identificadores duplicados, dependencias circulares y requisitos obligatorios sin cobertura.
-- [x] Validación de cobertura de requisitos antes de aprobar y exportar el plan.
-- [ ] Modelo relacional completo de decisiones, requisitos, escenarios, componentes, tareas, pruebas y evidencias.
-- [ ] Grafo persistente de trazabilidad y detección de incompatibilidades y cambios entre entidades.
-- [ ] Edición avanzada de la especificación y verificación integral de la trazabilidad.
-
-### Sprint 5 — Bocetos navegables y aprobación (pendiente)
-
-- [ ] Generar y renderizar bocetos seguros mediante descripciones estructuradas y componentes controlados.
-- [ ] Representar navegación, formularios, permisos, errores y estados vacíos con datos ficticios.
-- [ ] Permitir recorrer los flujos principales, corregirlos mediante conversación y edición directa y sincronizar cambios con los requisitos.
-- [ ] Representaciones equivalentes de entradas y salidas para proyectos de API, CLI y otros proyectos sin interfaz gráfica.
-- [ ] Aprobación explícita de los bocetos antes de la preparación técnica definitiva.
-
-### Sprint 6 — Arquitectura automática (en progreso)
-
-- [x] Generación inicial de componentes de arquitectura con justificaciones por IA.
-- [x] Inclusión de la arquitectura en el plan aprobado y los documentos exportados.
-- [ ] Evaluación sistemática de tecnologías, almacenamiento, contratos, integraciones, seguridad, infraestructura, pruebas, despliegue y restricciones económicas.
-- [ ] Biblioteca versionada de patrones técnicos y referencias oficiales, con recuperación de documentación cuando aporte valor.
-- [ ] Explicación de decisiones en niveles funcional y técnico, y validación de arquitecturas de diferentes tipos de proyectos.
-
-### Sprint 7 — Selección de agentes y motor predictivo (pendiente)
-
-- [ ] Catálogo versionado y verificable de agentes, modelos y entornos, con perfiles de Codex, Gemini y perfiles configurables.
-- [ ] Filtrado de configuraciones incompatibles según capacidades, acceso, herramientas, recursos y límites.
-- [ ] Recomendación de agentes, distribución de responsabilidades, dependencias de ejecución y paralelismo.
-- [ ] Estimación fundamentada de complejidad, consumo, duración, riesgos de bloqueo e incertidumbre.
-- [ ] Validación de las recomendaciones sin presentar probabilidades carentes de datos.
-
-### Sprint 8 — Planificación y entregables (en progreso)
-
-- [x] Aprobación y almacenamiento de una versión inmutable de la especificación y el plan.
-- [x] Generación desde la versión aprobada de README.md, SPEC.md, ARCHITECTURE.md, PLAN.md, TASKS.md, AGENTS.md, TESTING.md, PROMPT.md y `.masterpilot/plan.json`.
-- [x] Descarga en ZIP y copia de prompt maestro autocontenido, con referencias estructuradas compartidas.
-- [x] Conexión interactiva de GitHub mediante CLI autorizada o token personal.
-- [x] Creación explícita de repositorios privados mediante la API de GitHub, con escritura e idempotencia verificadas mediante pruebas simuladas.
-- [ ] Completar el detalle de planificación, incluyendo fases, hitos y responsables recomendados.
-- [ ] Generar DESIGN.md, DATABASE.md y API.md específicos del proyecto cuando corresponda.
-- [ ] Verificar de forma integral la exclusión de datos privados y la equivalencia de las tres vías de entrega.
-- [ ] Validar la creación y escritura de un repositorio privado real cuando el operador solicite una entrega, con permisos separados de observación.
-- [ ] Comprobar que un agente externo puede iniciar el desarrollo con una única instrucción y cumplir los criterios de éxito.
-
-### Sprint 9 — Observación pasiva y evaluación automática (pendiente)
-
-- [ ] Consentimiento y permisos específicos para observación mediante GitHub Apps, webhooks y recolector local cuando corresponda.
-- [ ] Copia inmutable previa a la ejecución con plan, configuración, predicciones, presupuesto, criterios de aceptación y revisión inicial de Git.
-- [ ] Recogida de commits, cambios, revisiones y resultados de GitHub Actions.
-- [ ] Recolección de registros de agentes, eventos de Codex CLI, Gemini CLI y métricas disponibles.
-- [ ] Evaluador independiente de los requisitos originales y clasificación de la procedencia de las mediciones.
-- [ ] Reconstrucción de ejecuciones y comparación de sus resultados con las predicciones, manteniendo la observación pasiva.
-
-### Sprint 10 — Dataset y aprendizaje automático (pendiente salvo fundamentos)
-
-- [x] Estructura Python, contratos Pydantic de medición y pruebas básicas.
-- [ ] Recepción autorizada de ejecuciones, validación, depuración, eliminación de duplicados y extracción de variables previas a la ejecución.
-- [ ] Versionado del dataset y separación de datos sintéticos, datos reales y grupos por proyecto o familia.
-- [ ] Regresión logística regularizada para éxito autónomo, evaluada mediante Brier score y calibración.
-- [ ] Predicción de consumo y duración mediante medianas y regresión regularizada, evaluada mediante MAE.
-- [ ] Entrenamiento local automatizado, comparación con los modelos y reglas vigentes y presentación de resultados para aprobación humana.
-- [ ] Exportación de predictores a un formato interpretable por TypeScript, publicación de versiones aprobadas y reversión.
-- [ ] Validación del ciclo completo de aprendizaje con datos sintéticos independientes de los ensayos reales.
-
-### Sprint 11 — Panel de investigación y validación integral (pendiente)
-
-- [ ] Panel privado con histórico, comparaciones entre agentes y configuraciones, predicciones frente a resultados y cumplimiento de requisitos.
-- [ ] Medición y análisis de consumo, duración, intervenciones, bloqueos y fallos.
-- [ ] Gestión y consulta de versiones de datasets y modelos, con exportación CSV, JSON y Markdown.
-- [ ] Revisión integral de seguridad, accesibilidad, rendimiento, privacidad, copias de seguridad y recuperación ante errores.
-- [ ] Verificación de extremo a extremo y preparación para recoger experimentos reproducibles.
-
-### Sprint 12 — Versión experimental local (pendiente salvo fundamentos)
-
-- [x] Aplicación web ejecutable localmente con instrucciones de arranque y datos persistentes en SQLite.
-- [x] Repositorio privado, proveedores configurables y conexiones operativas para el recorrido inicial.
-- [ ] Versión experimental reproducible con todos los sprints funcionales integrados.
-- [ ] Gestión de consentimiento y eliminación de datos, con permisos independientes para observación, entrenamiento y publicación de modelos.
-- [ ] Demostración completa con proyectos ficticios y documentación en español e inglés.
-- [ ] Seguimiento local de errores, disponibilidad y consumo, con comprobación completa en el ordenador del investigador y revisión responsive final.
-
-### Fase 13 — Experimentación real (pendiente)
-
-- [ ] Seleccionar tres proyectos independientes y preparar sus fichas privadas, requisitos obligatorios y pruebas de evaluación.
-- [ ] Definir entornos limpios, presupuestos comparables, hitos, condiciones de parada y versiones congeladas del producto y los predictores.
-- [ ] Realizar tres ejecuciones de Codex a partir de ideas directas.
-- [ ] Realizar tres ejecuciones de Codex a partir de conversaciones convencionales con ChatGPT.
-- [ ] Realizar tres ejecuciones de Codex con planes de MasterPilot.
-- [ ] Realizar tres ejecuciones de Gemini con los mismos planes de MasterPilot.
-- [ ] Evaluar las doce ejecuciones, conservar los fallos y medir fidelidad, éxito autónomo, calidad técnica, consumo, duración, intervenciones y precisión predictiva.
-
-### Fase 14 — Informe, análisis y evolución (pendiente)
-
-- [ ] Analizar los resultados experimentales y sus limitaciones, incluyendo análisis estadístico.
-- [ ] Elaborar el informe profesional con motivación, arquitectura, metodología, resultados y propuestas de mejora.
-- [ ] Preparar diagramas, demostración y presentación para portfolio, con resultados anonimizados cuando exista autorización.
-- [ ] Definir futuras ampliaciones según la evidencia obtenida.
-
-**Evidencia de la versión actual:** 18 pruebas Vitest, 20 Playwright y 2 pytest superadas, compilación correcta e integración continua de GitHub satisfactoria. Los dos casos de IA empleados hasta ahora son sintéticos. Los detalles se conservan en [TESTING.md](TESTING.md) y [docs/PROGRESS.md](docs/PROGRESS.md).
+El [plan anterior con su checklist](https://github.com/pabloacinas/MasterPilot/blob/1bc248102787a6aa98cd40141debf08dad41ec50/PLAN.md) conserva el estado histórico de los sprints. [PROGRESS.md](docs/PROGRESS.md) y [TESTING.md](TESTING.md) recogen las evidencias anteriores. Las casillas de esta propuesta representan criterios de la nueva versión que requieren verificación integrada.
