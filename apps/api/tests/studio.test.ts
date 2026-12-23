@@ -265,3 +265,22 @@ it("keeps unchanged work on a wording edit but still requires a new review", asy
   const reviewed = await turn(6, "prepare");
   expect(reviewed.studio?.review).toBeDefined();
 });
+
+it("passes the recommendation shown to the client through delegation and review", async () => {
+  const { turn, provider } = await setup();
+  await turn(0, "start");
+  const seen: string[] = [];
+  const inspect: AiProvider = {
+    ...provider,
+    generate: async (request) => {
+      const { corrections } = JSON.parse(request.messages[1].content);
+      seen.push(corrections[0].delegatedRecommendation);
+      return provider.generate(request);
+    },
+  };
+  await turn(1, "delegate", "", inspect);
+  await turn(2, "prepare", "", inspect);
+  await turn(3, "continue", "", inspect);
+  await turn(4, "continue", "", inspect);
+  expect(seen).toEqual(["Sí", "Sí", "Sí", "Sí"]);
+});
