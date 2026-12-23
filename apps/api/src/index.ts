@@ -12,24 +12,21 @@ import { Vault } from "./vault.ts";
 import { ProviderStore } from "./providers-store.ts";
 import { GithubService } from "./github.ts";
 import {
-  advanceSession,
-  approveSession,
   archiveSession,
   deleteSession,
   duplicateSession,
-  getApprovedSnapshot,
-  clarifySession,
   createSession,
   getSession,
   listSessions,
   renameSession,
 } from "./ai/session.ts";
-import { approvedDocuments } from "./ai/export.ts";
+import { signOff, runStudio, preview, readFiles } from "./ai/studio.ts";
+import { command } from "@masterpilot/contracts";
 import { testConnection, ProviderError } from "./ai/providers.ts";
 
 const LOCAL_OWNER = "local-researcher";
 const creditSchema = z.object({ allowCredits: z.boolean().default(false) });
-const advanceSchema = creditSchema.extend({ providerId: z.uuid() });
+const version = z.object({ revision: z.number().int().positive() }).strict();
 const connectSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("cli") }),
   z.object({ mode: z.literal("token"), token: z.string().min(1).max(4096) }),
@@ -167,45 +164,47 @@ export function createApp(
     await deleteSession(db, LOCAL_OWNER, z.uuid().parse(c.req.param("id")));
     return c.json({ ok: true });
   });
-  app.post("/api/ai/sessions/:id/clarify", async (c) =>
-    c.json(
-      await clarifySession(
-        db,
-        LOCAL_OWNER,
-        z.uuid().parse(c.req.param("id")),
-        z.object({ answer: z.string() }).parse(await c.req.json()).answer,
-      ),
-    ),
-  );
-  app.post("/api/ai/sessions/:id/approve", async (c) =>
-    c.json(
-      await approveSession(db, LOCAL_OWNER, z.uuid().parse(c.req.param("id"))),
-    ),
-  );
-  app.get("/api/ai/sessions/:id/exports", async (c) =>
-    c.json(
-      approvedDocuments(
-        await getApprovedSnapshot(
-          db,
-          LOCAL_OWNER,
-          z.uuid().parse(c.req.param("id")),
-        ),
-      ),
-    ),
-  );
-  app.post("/api/ai/sessions/:id/advance", async (c) => {
-    const { providerId, allowCredits } = advanceSchema.parse(
-      await c.req.json(),
-    );
+  app.post("/api/ai/sessions/:id/turn", async (c) => {
+    const data = command.parse(await c.req.json());
     return c.json(
-      await advanceSession(
+      await runStudio(
         db,
         LOCAL_OWNER,
         z.uuid().parse(c.req.param("id")),
-        providers.provider(providerId, allowCredits),
+        data,
+        providers.provider(data.providerId, data.allowCredits),
       ),
     );
   });
+  app.post("/api/ai/sessions/:id/approve", async (c) => {
+    const { revision } = version.parse(await c.req.json());
+    return c.json(
+      await signOff(
+        db,
+        LOCAL_OWNER,
+        z.uuid().parse(c.req.param("id")),
+        revision,
+      ),
+    );
+  });
+  app.get("/api/ai/sessions/:id/preview", async (c) =>
+    c.json(
+      preview(
+        await getSession(db, z.uuid().parse(c.req.param("id")), LOCAL_OWNER),
+        Number(c.req.query("revision")),
+      ),
+    ),
+  );
+  app.get("/api/ai/sessions/:id/exports", (c) =>
+    c.json(
+      readFiles(
+        db,
+        LOCAL_OWNER,
+        z.uuid().parse(c.req.param("id")),
+        z.uuid().parse(c.req.query("snapshot")),
+      ),
+    ),
+  );
   app.get("/api/github/status", async (c) => c.json(await github.status()));
   app.post("/api/github/connect", async (c) => {
     const input = connectSchema.parse(await c.req.json());
@@ -220,9 +219,23 @@ export function createApp(
     github.disconnect();
     return c.json({ ok: true });
   });
-  app.post("/api/github/export", async (c) =>
-    c.json(await github.publish(githubExportSchema.parse(await c.req.json()))),
-  );
+  app.post("/api/github/export", async (c) => {
+    const { sessionId, snapshot, login, ...data } = githubExportSchema
+      .omit({ files: true })
+      .extend({
+        sessionId: z.uuid(),
+        snapshot: z.uuid(),
+        login: z.string().min(1),
+      })
+      .strict()
+      .parse(await c.req.json());
+    return c.json(
+      await github.publish(
+        { ...data, files: readFiles(db, LOCAL_OWNER, sessionId, snapshot) },
+        login,
+      ),
+    );
+  });
 
   app.notFound((c) =>
     c.json({ error: { code: "not_found", message: "Route not found." } }, 404),
@@ -233,7 +246,7 @@ export function createApp(
         ? error.code
         : error instanceof z.ZodError
           ? "invalid_input"
-          : /^(github_[a-z0-9_]+|provider_not_found|provider_models_unavailable|api_key_required|session_busy|session_archived|unresolved_decisions|approval_required|session_changed)$/.test(
+          : /^(github_[a-z0-9_]+|provider_not_found|provider_models_unavailable|api_key_required|sensitive_content|session_busy|session_archived|unresolved_decisions|approval_required|session_changed)$/.test(
                 error.message,
               )
             ? error.message

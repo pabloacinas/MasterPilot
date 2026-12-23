@@ -1,165 +1,148 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
+import { readFile } from "node:fs/promises";
 
-async function verify(page: Page, name: string) {
-  await page.evaluate(() => document.fonts.ready);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
-  const result = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze();
-  expect(
-    result.violations.map((v) => ({
-      id: v.id,
-      nodes: v.nodes.map((n) => n.target),
-    })),
-  ).toEqual([]);
+const profile = {
+  id: "17171717-1717-4717-8717-171717171717",
+  selected: true,
+  name: "Estudio de prueba",
+  billing: "free",
+};
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url()).pathname;
+    if (url === "/api/providers") return route.fulfill({ json: [profile] });
+    if (url === "/api/ai/sessions") return route.fulfill({ json: [] });
+    if (url === "/api/github/status")
+      return route.fulfill({ json: { connected: false } });
+    return route.fulfill({
+      status: 404,
+      json: { error: { code: "not_found" } },
+    });
+  });
+});
+test("conversation starts at home and carries the selected answer to the ZIP", async ({
+  page,
+}) => {
+  const turn = {
+    prompt: "¿Cómo quieres participar en la partida?",
+    options: [
+      { label: "En equipo", effect: "Cooperar para sobrevivir" },
+      { label: "Solo", effect: "Batir tu récord" },
+    ],
+    recommended: 0,
+    reason: "Tus seguidores podrán ayudarte.",
+  };
+  const brief = {
+    summary: "Supervivencia por oleadas",
+    goal: "Sobrevivir",
+    audience: "Seguidores",
+    example: "Una oleada",
+    decisions: [],
+    sketch: [],
+    constraints: [],
+    excluded: [],
+    question: turn,
+  };
+  const project: any = {
+    id: "demo",
+    title: "Juego",
+    metrics: [],
+    idea: { idea: "Juego de zombis", locale: "es" },
+    studio: null,
+  };
+  const studio: any = { revision: 0, events: [], turns: [], brief };
+  const files = { "SPEC.md": "", "PROMPT.md": "Juego de zombis" };
+  await page.route("**/api/ai/sessions**", async (route) => {
+    const req = route.request(),
+      url = new URL(req.url()).pathname;
+    if (req.method() === "GET")
+      return route.fulfill({ json: url.endsWith("sessions") ? [] : files });
+    const data = req.postDataJSON();
+    if (url.endsWith("turn")) {
+      expect(data.revision).toBe(studio.revision++);
+      if (data.action === "answer") {
+        expect(data.answer).toBe("En equipo\nCon mi hermano");
+        files["SPEC.md"] = data.answer;
+        studio.turns.push({
+          answer: data.answer,
+          previous: { question: turn },
+        });
+        studio.brief = {
+          ...brief,
+          question: null,
+          summary: "Cooperativo con mi hermano",
+        };
+      } else if (data.action === "prepare") studio.pending = "implementation";
+      else if (
+        data.action === "continue" &&
+        studio.pending === "implementation"
+      )
+        studio.pending = "review";
+      else if (data.action === "continue") {
+        studio.pending = null;
+        studio.review = { assessment: "Cobertura comprobada", findings: [] };
+      }
+      project.studio = studio;
+    }
+    if (url.endsWith("approve")) project.approvedSnapshotId = "approved";
+    return route.fulfill({ json: project });
+  });
+  await page.goto("/");
+  await page.getByLabel("Tu idea").fill("Juego de zombis");
+  await page.getByRole("button", { name: "Empezar" }).click();
+  await expect(page.getByText("Recomendada", { exact: true })).toHaveCount(1);
+  await page.getByLabel("Escribe tu respuesta").fill("Con mi hermano");
+  await page.getByRole("radio").first().check();
+  await expect(page.getByRole("heading", { name: turn.prompt })).toBeVisible();
   await page.screenshot({
-    path: test.info().outputPath(name + ".png"),
+    path: test.info().outputPath("question.png"),
     fullPage: true,
   });
-}
-
-test("idea, adaptive interview, review, revision, export and reload", async ({
-  page,
-}) => {
-  const pageErrors: string[] = [];
-  page.on("pageerror", (err) => pageErrors.push(err.message));
-  await page.route("**/api/github/status",route=>route.fulfill({json:{connected:false,login:null,mode:null}}));
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "¿Qué quieres crear?" }),
-  ).toBeVisible();
-  await verify(page, "01-idea");
-  await page.getByRole("button", { name: /Usar ejemplo/ }).click();
-  await page.getByRole("button", { name: "Empezar descubrimiento" }).click();
-  await expect(
-    page.getByRole("heading", { name: "¿Quién utilizará tu proyecto?" }),
-  ).toBeVisible();
-  await verify(page, "02-interview");
-  await page.getByLabel("Mis clientes o el público").check();
-  await page.getByRole("button", { name: "Guardar y continuar" }).click();
+  const audit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(page.getByText("Cooperativo con mi hermano")).toBeVisible();
   await page
-    .getByLabel("Tu respuesta", { exact: true })
-    .fill("Elegir fecha, reservar mesa y recibir confirmación.");
-  await page.getByRole("button", { name: "Guardar y continuar" }).click();
-  await page.getByLabel("Ofrecer otra hora", { exact: true }).check();
-  await page.getByRole("button", { name: "Guardar y continuar" }).click();
-  await expect(
-    page.getByRole("heading", {
-      name: "¿Hay que aceptar expresamente el horario alternativo?",
-    }),
-  ).toBeVisible();
-  await page.getByLabel("Sí, solo confirmar tras su aceptación").check();
-  await page.getByRole("button", { name: "Guardar y continuar" }).click();
-  await page.reload();
-  await expect(
-    page.getByRole("heading", {
-      name: "¿Quién puede ver o modificar la información?",
-    }),
-  ).toBeVisible();
-  for (let i = 0; i < 10; i++) {
-    if (
-      await page.getByRole("heading", { name: "Revisa tu encargo" }).isVisible()
-    )
-      break;
-    await page.getByRole("button", { name: "Ver recomendación" }).click();
-    await page.getByRole("button", { name: "Aceptar recomendación" }).click();
-  }
-  await expect(
-    page.getByRole("heading", { name: "Revisa tu encargo" }),
-  ).toBeVisible();
-  await verify(page, "03-review");
-  await page.getByRole("button", { name: "Editar Qué debe hacer" }).click();
-  await page
-    .getByLabel("Tu respuesta", { exact: true })
-    .fill("Reservar una mesa, confirmar y cancelar cuando sea necesario.");
-  await page.getByRole("button", { name: "Guardar y continuar" }).click();
-  await expect(
-    page.getByText(
-      "Reservar una mesa, confirmar y cancelar cuando sea necesario.",
+    .getByRole("button", { name: "Preparar y revisar el encargo" })
+    .click();
+  await page.getByRole("button", { name: "Aprobar encargo" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar ZIP" }).click();
+  const zip = unzipSync(await readFile(await (await download).path()));
+  expect(strFromU8(zip["SPEC.md"])).toContain("Con mi hermano");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
     ),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Aprobar y preparar entrega" })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Listo para implementar" }),
-  ).toBeVisible();
-  await verify(page, "04-delivery");
-  const selector = page.getByLabel("Archivo que quieres ver");
-  if (await selector.isVisible()) await selector.selectOption("TESTING.md");
-  else
-    await page
-      .getByRole("button", { name: "Pruebas de aceptación", exact: true })
-      .click();
-  await expect(
-    page.getByRole("button", { name: "Descargar TESTING.md" }),
-  ).toBeVisible();
-  const individual = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Descargar TESTING.md" }).click();
-  expect((await individual).suggestedFilename()).toBe("TESTING.md");
-  const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Descargar paquete" }).click();
-  const file = await downloading;
-  expect(file.suggestedFilename()).toBe("masterpilot-encargo.zip");
-  const zipped = unzipSync(await readFile((await file.path()) as string));
-  expect(Object.keys(zipped)).toContain("PROMPT.md");
-  expect(strFromU8(zipped["SPEC.md"])).toContain(
-    "cancelar cuando sea necesario",
-  );
-  await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Listo para implementar" }),
-  ).toBeVisible();
-  expect(pageErrors).toEqual([]);
+  ).toBe(true);
 });
-
-test("keyboard navigation and blank-response feedback", async ({ page }) => {
-  await page.route("**/api/github/status",route=>route.fulfill({json:{connected:false,login:null,mode:null}}));
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "¿Qué quieres crear?" })).toBeVisible();
-  await page.keyboard.press("Tab");
-  await expect(
-    page.getByRole("link", { name: "Ir al contenido" }),
-  ).toBeFocused();
-  await page.getByLabel("Describe tu idea").fill("   ");
-  await page.getByRole("button", { name: "Empezar descubrimiento" }).click();
-  await expect(page.getByRole("alert")).toContainText("Describe tu idea");
-});
-
-test("drafts survive reload and selection keeps free details", async ({
+test("idea survives reload, keyboard and settings navigation", async ({
   page,
 }) => {
-  await page.route("**/api/github/status",route=>route.fulfill({json:{connected:false,login:null,mode:null}}));
   await page.goto("/");
-  await page.getByLabel("Describe tu idea").fill("Aplicación para mi equipo");
+  await page.getByLabel("Tu idea").fill("Reservas de mesa");
   await page.reload();
-  await expect(page.getByLabel("Describe tu idea")).toHaveValue(
-    "Aplicación para mi equipo",
-  );
-  await page.getByRole("button", { name: "Empezar descubrimiento" }).click();
-  await page.getByLabel("Un equipo pequeño").check();
   await page
-    .getByRole("button", { name: "Añadir detalles o cambiar la respuesta" })
-    .click();
-  await page
-    .getByLabel("Tu respuesta o más detalles")
-    .fill("Cinco personas desde el móvil");
-  await page.reload();
-  await expect(page.getByLabel("Un equipo pequeño")).toBeChecked();
-  await expect(page.getByLabel("Tu respuesta o más detalles")).toHaveValue(
-    "Cinco personas desde el móvil",
-  );
-  await page.getByRole("button", { name: "Guardar y continuar" }).click();
-  await page.getByRole("button", { name: "Revisar decisión anterior" }).click();
-  await expect(page.getByLabel("Un equipo pequeño")).toBeChecked();
-  await expect(page.getByLabel("Tu respuesta o más detalles")).toHaveValue(
-    "Cinco personas desde el móvil",
-  );
+    .getByRole("button", { name: "Conexiones y ajustes" })
+    .press("Enter");
+  await page.getByText("Volver a la conversación").click();
+  await expect(page.getByLabel("Tu idea")).toHaveValue("Reservas de mesa");
+  await page.screenshot({
+    path: test.info().outputPath("home.png"),
+    fullPage: true,
+  });
+});
+test("without provider there is no deterministic delivery", async ({
+  page,
+}) => {
+  await page.route("**/api/providers", (route) => route.fulfill({ json: [] }));
+  await page.goto("/");
+  await page.getByLabel("Tu idea").fill("Mi juego");
+  await expect(page.getByText("Configurar proveedor")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Empezar" })).toBeDisabled();
+  await expect(page.getByText("Aprobar encargo")).toHaveCount(0);
 });

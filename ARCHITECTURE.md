@@ -7,9 +7,17 @@ La revisión de PLAN.md elimina infraestructura Cloudflare y registro abierto. L
 - apps/web: React/Vite, Tailwind, Lucide, TanStack Query y Zustand; interfaz de trabajo local.
 - apps/api: Hono sobre Node 24, escucha en loopback; SQLite mediante better-sqlite3 y Drizzle; migraciones versionadas. El proxy Vite enruta /api al backend.
 - packages/contracts: contratos Zod para API, proveedores, descubrimiento y planificación; tipos derivados.
-- packages/domain: reglas de proyecto y documentos.
+- packages/domain conserva las reglas del prototipo para pruebas históricas. La web y la API de entrega emplean el flujo de estudio.
 - ml: Python local con Pydantic, pandas y scikit-learn.
 - docs: contexto, decisiones, progreso, pruebas y diseño experimental.
+
+## Ciclo de una versión
+
+La aplicación abre AiWorkspace. El comando de turno incluye la revisión esperada. La API reserva la sesión en SQLite antes de llamar al proveedor y comprueba la identidad del intento al guardar. Una interrupción conserva la operación pendiente y la respuesta del cliente. El registro de eventos guarda modelo, versión de instrucciones y salida validada de cada operación nueva.
+
+El módulo consultant comparte instrucciones y esquemas entre adaptadores. Studio gestiona entrevista, especificación, tareas y revisión. Una corrección conserva los resultados anteriores en el historial y vuelve a revisar incluso los cambios de redacción. Los identificadores de requisito enlazan escenarios y componentes con tareas y pruebas. El límite de contexto de las respuestas recientes es de 24 000 caracteres además del resumen, idea y datos de la operación. Los límites de salida son por operación. La capacidad real depende del modelo escogido.
+
+La aprobación escribe una copia inmutable en la misma transacción que la referencia vigente del proyecto. Los archivos proceden de package.ts. La descarga comprueba de nuevo la versión antes de crear el ZIP en el navegador. GitHub recibe los archivos del servidor previa confirmación de cuenta, nombre y privacidad. Se verifica el commit y el contenido de cada archivo. Una publicación anterior permanece independiente de nuevas ediciones.
 
 ## Gestión de acceso y secretos
 

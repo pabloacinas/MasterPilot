@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   githubExportSchema,
   type GithubExport,
@@ -109,12 +109,31 @@ export class GithubService {
       this.db.delete(serviceMetadata).where(eq(serviceMetadata.key, key)).run();
   }
 
-  async publish(raw: GithubExport) {
+  async publish(raw: GithubExport, expectedLogin?: string) {
     const data = githubExportSchema.parse(raw);
     const token = await this.token();
+    if (
+      expectedLogin &&
+      (await this.api("/user", token)).login !== expectedLogin
+    )
+      throw Error("github_not_connected");
     const contentHash = createHash("sha256")
       .update(JSON.stringify(data.files, Object.keys(data.files).sort()))
       .digest("hex");
+    // Recover the original publication after a browser refresh.
+    const previous =
+      expectedLogin &&
+      this.db
+        .select()
+        .from(githubExports)
+        .where(
+          and(
+            eq(githubExports.fullName, expectedLogin + "/" + data.name),
+            eq(githubExports.contentHash, contentHash),
+          ),
+        )
+        .get();
+    if (previous) data.requestId = previous.id;
     const prior = this.db
       .select()
       .from(githubExports)
@@ -122,10 +141,35 @@ export class GithubService {
       .get();
     if (prior?.contentHash && prior.contentHash !== contentHash)
       throw new Error("github_export_content_changed");
-    if (prior?.status === "complete") return prior;
     if (prior?.name && prior.name !== data.name)
       throw new Error("github_request_name_changed");
-    if (prior?.status === "running")
+    if (
+      expectedLogin &&
+      prior?.fullName &&
+      prior.fullName !== expectedLogin + "/" + data.name
+    )
+      throw Error("github_request_name_changed");
+    if (prior?.status === "complete") {
+      if (expectedLogin && prior.fullName) {
+        const repo = await this.api("/repos/" + prior.fullName, token);
+        if (!repo.private || repo.full_name !== prior.fullName)
+          throw Error("github_private_repository_required");
+        const published = await this.api(
+          "/repos/" +
+            prior.fullName +
+            "/git/trees/" +
+            encodeURIComponent(repo.default_branch) +
+            "?recursive=1",
+          token,
+        );
+        verifyFiles(data.files, published.tree);
+      }
+      return prior;
+    }
+    if (
+      prior?.status === "running" &&
+      Date.now() - Date.parse(prior.updatedAt) < 600000
+    )
       throw new Error("github_export_in_progress");
     this.db
       .insert(githubExports)
@@ -180,6 +224,7 @@ export class GithubService {
         token,
       );
       const message = "MasterPilot export " + data.requestId;
+      let expectedCommit = reference.object.sha;
       if (base.message !== message) {
         const tree = await this.api(root + "/git/trees", token, "POST", {
           base_tree: base.tree.sha,
@@ -195,6 +240,7 @@ export class GithubService {
           tree: tree.sha,
           parents: [reference.object.sha],
         });
+        expectedCommit = commit.sha;
         await this.api(
           root + "/git/refs/heads/" + encodeURIComponent(branch),
           token,
@@ -202,6 +248,13 @@ export class GithubService {
           { sha: commit.sha, force: false },
         );
       }
+      const published = await this.api(
+        root + "/git/trees/" + encodeURIComponent(branch) + "?recursive=1",
+        token,
+      );
+      if (published.sha !== expectedCommit)
+        throw Error("github_verification_failed");
+      verifyFiles(data.files, published.tree);
       this.db
         .update(githubExports)
         .set({
@@ -232,5 +285,19 @@ export class GithubService {
       .from(githubExports)
       .where(eq(githubExports.id, data.requestId))
       .get()!;
+  }
+}
+
+function verifyFiles(
+  files: Record<string, string>,
+  tree: { path: string; sha: string }[],
+) {
+  for (const [path, content] of Object.entries(files)) {
+    const sha = createHash("sha1")
+      .update("blob " + Buffer.byteLength(content) + "\0")
+      .update(content)
+      .digest("hex");
+    if (!tree.some((entry) => entry.path === path && entry.sha === sha))
+      throw Error("github_verification_failed");
   }
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { openDatabase } from "../src/db/local.ts";
 import { Vault } from "../src/vault.ts";
 import { createApp } from "../src/index.ts";
@@ -139,6 +139,21 @@ describe("GitHub private delivery", () => {
           });
         if (path.endsWith("/git/trees"))
           return Response.json({ sha: "tree-new" });
+        if (path.endsWith("/git/trees/main?recursive=1"))
+          return Response.json({
+            sha: "commit-new",
+            tree: calls
+              .find((c) => c.url.endsWith("/git/trees"))!
+              .body.tree.map(
+                ({ path, content }: { path: string; content: string }) => ({
+                  path,
+                  sha: createHash("sha1")
+                    .update("blob " + Buffer.byteLength(content) + "\0")
+                    .update(content)
+                    .digest("hex"),
+                }),
+              ),
+          });
         if (path.endsWith("/git/commits"))
           return Response.json({ sha: "commit-new" });
         if (path.endsWith("/git/refs/heads/main"))

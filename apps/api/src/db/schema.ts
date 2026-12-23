@@ -20,6 +20,7 @@ export const aiSessions = sqliteTable(
     locale: text("locale").notNull(),
     status: text("status").notNull(),
     discoveryJson: text("discovery_json"),
+    studioJson: text("studio_json"),
     planJson: text("plan_json"),
     metricsJson: text("metrics_json").notNull().default("[]"),
     clarificationsJson: text("clarifications_json").notNull().default("[]"),

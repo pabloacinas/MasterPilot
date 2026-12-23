@@ -43,6 +43,13 @@
       "when": 1797976996962,
       "tag": "0005_equal_silver_samurai",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797991480237,
+      "tag": "0006_friendly_talon",
+      "breakpoints": true
     }
   ]
 }

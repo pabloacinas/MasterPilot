@@ -1,772 +1,1073 @@
-import { useRef, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowDownToLine,
+  Settings,
+  FolderOpen,
+  Plus,
+  ArrowLeft,
   ArrowRight,
   Check,
-  Clipboard,
-  Clock3,
-  MessageSquare,
-  Plus,
+  BookOpen,
+  Download,
+  Copy,
+  Send,
 } from "lucide-react";
 import type {
   AiIdea,
-  Discovery,
-  StructuredPlan,
-  GenerationMetrics,
+  Studio,
+  Command,
   ProviderProfile,
+  Brief,
+  GenerationMetrics,
+  Discovery,
 } from "@masterpilot/contracts";
 import { strToU8, zipSync } from "fflate";
-import { GithubPublish } from "./connections.tsx";
+import { Connections, GithubPublish } from "./connections.tsx";
 import { usePreferences } from "./preferences.ts";
-import { api, errorMessages, errorText } from "./api.ts";
+import { api, errorText, errorMessages } from "./api.ts";
 
-type Session = {
+type Project = {
   id: string;
-  title?: string;
-  experimentKind?: "project" | "synthetic";
-  archivedAt?: string | null;
+  title: string;
   idea: AiIdea;
-  status: "ready" | "running" | "paused" | "complete";
-  discovery: Discovery | null;
-  plan: StructuredPlan | null;
-  metrics: GenerationMetrics[];
-  lastError: string | null;
-  approvedAt: string | null;
+  studio: Studio | null;
   approvedSnapshotId: string | null;
-  clarifications: { answer: string; at: string }[];
+  archivedAt: string | null;
+  lastError: string | null;
+  metrics: GenerationMetrics[];
+  discovery: Discovery | null;
+  experimentKind: string;
 };
-
-export function AiWorkspace({
-  initialIdea,
-  onSettings,
-}: {
-  initialIdea: string;
-  onSettings: () => void;
-}) {
-  const client = useQueryClient();
-  const providers = useQuery({
-    queryKey: ["providers"],
-    queryFn: () => api<ProviderProfile[]>("/providers"),
-  });
-  const sessions = useQuery({
-    queryKey: ["ai-sessions"],
-    queryFn: () => api<Session[]>("/ai/sessions"),
-  });
-  const resultHeading = useRef<HTMLHeadingElement>(null);
-  const clarificationField = useRef<HTMLTextAreaElement>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [idea, setIdea] = useState(initialIdea);
-  const [context, setContext] = useState("");
-  const defaultLocale = usePreferences((state) => state.locale);
-  const [locale, setLocale] = useState<"es" | "en">(defaultLocale);
-  const [showArchived, setShowArchived] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const [projectName, setProjectName] = useState("");
-  const [clarification, setClarification] = useState("");
-  const [failure, setFailure] = useState("");
-  function answerQuestion(question: string) {
-    setClarification((draft) =>
-      draft ? draft + "\n\n" + question + "\n" : question + "\n",
-    );
-    requestAnimationFrame(() => {
-      clarificationField.current?.focus();
-      clarificationField.current?.setSelectionRange(
-        clarificationField.current.value.length,
-        clarificationField.current.value.length,
-      );
-    });
+const path = (id: string) => "/ai/sessions/" + id;
+function read(key: string) {
+  try {
+    return localStorage.getItem("masterpilot." + key) ?? "";
+  } catch {
+    return "";
   }
-  const selected = providers.data?.find((p) => p.selected);
-  const exports = useQuery({
-    queryKey: ["ai-exports", session?.id, session?.approvedSnapshotId],
-    queryFn: () =>
-      api<Record<string, string>>("/ai/sessions/" + session!.id + "/exports"),
-    enabled: !!session?.approvedAt,
-  });
-  const [deliveryNotice, setDeliveryNotice] = useState("");
-  const work = useMutation({
-    mutationFn: async (action: () => Promise<Session>) => action(),
-    onMutate: () => setFailure(""),
-    onSuccess: (result) => {
-      setSession(result);
-      void client.invalidateQueries({ queryKey: ["ai-sessions"] });
-    },
-    onError: (error) => setFailure(errorText(error)),
-  });
-  function getAuthorization(): boolean | null {
-    if (!selected) return null;
-    if (
-      selected.billing === "credits" &&
-      !window.confirm(
-        "Este paso puede consumir créditos de " +
-          selected.name +
-          ". ¿Continuar?",
-      )
-    )
-      return null;
-    return selected.billing === "credits";
+}
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem("masterpilot." + key, value);
+  } catch {
+    return false;
   }
-  function next(current: Session) {
-    const allow = getAuthorization();
-    if (allow === null || !selected) return;
-    work.mutate(() =>
-      api<Session>("/ai/sessions/" + current.id + "/advance", "POST", {
-        providerId: selected.id,
-        allowCredits: allow,
-      }),
-    );
+  return true;
+}
+function legacy() {
+  try {
+    const project = JSON.parse(read("project.v1") || "null");
+    const draft = JSON.parse(read("draft.v1") || "null");
+    return {
+      idea: draft?.idea || project?.idea || "",
+      context:
+        project?.idea === draft?.idea || !draft?.idea
+          ? Object.values(project?.decisions ?? {})
+              .map((d) => {
+                const entry = d as { id: string; value: string };
+                return entry.id + ": " + entry.value;
+              })
+              .join("\n")
+          : "",
+    };
+  } catch {
+    return { idea: "", context: "" };
   }
-  function start() {
-    const allow = getAuthorization();
-    if (allow === null || !selected) return;
-    work.mutate(async () => {
-      const created = await api<Session>("/ai/sessions", "POST", {
-        idea,
-        context,
-        locale,
-      });
-      setSession(created);
-      return api<Session>("/ai/sessions/" + created.id + "/advance", "POST", {
-        providerId: selected.id,
-        allowCredits: allow,
-      });
-    });
-  }
-  function modifyProject(
-    id: string,
-    operation: "rename" | "archive" | "duplicate",
-    body: Record<string, unknown>,
-  ) {
-    work.mutate(() =>
-      api<Session>("/ai/sessions/" + id + "/" + operation, "POST", body),
-    );
-    setRenaming(false);
-  }
-  async function removeProject(id: string) {
-    if (
-      !window.confirm(
-        "¿Eliminar este proyecto de tu lista? Se mantendrán las versiones de investigación aprobadas.",
-      )
-    )
-      return;
-    try {
-      await api("/ai/sessions/" + id, "DELETE");
-      if (session?.id === id) setSession(null);
-      void client.invalidateQueries({ queryKey: ["ai-sessions"] });
-    } catch (error) {
-      setFailure(errorText(error));
-    }
-  }
-  function approve() {
-    if (!session) return;
-    work.mutate(() =>
-      api<Session>("/ai/sessions/" + session.id + "/approve", "POST", {}),
-    );
-  }
-  function downloadPackage(files: Record<string, string>) {
-    const zip = zipSync(
-      Object.fromEntries(
-        Object.entries(files).map(([name, value]) => [name, strToU8(value)]),
-      ),
-    );
-    const url = URL.createObjectURL(
-      new Blob([new Uint8Array(zip).buffer], { type: "application/zip" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "masterpilot-encargo.zip";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setDeliveryNotice("Paquete descargado.");
-  }
-  async function copyPrompt(files: Record<string, string>) {
-    try {
-      await navigator.clipboard.writeText(files["PROMPT.md"]);
-      setDeliveryNotice("Prompt maestro copiado.");
-    } catch {
-      setDeliveryNotice(
-        "No se pudo copiar. Descarga el paquete para obtener PROMPT.md.",
-      );
-    }
-  }
-  function clarify() {
-    if (!session) return;
-    const allow = getAuthorization();
-    if (allow === null || !selected) return;
-    work.mutate(async () => {
-      const revised = await api<Session>(
-        "/ai/sessions/" + session.id + "/clarify",
-        "POST",
-        { answer: clarification },
-      );
-      setClarification("");
-      setSession(revised);
-      return api<Session>("/ai/sessions/" + session.id + "/advance", "POST", {
-        providerId: selected.id,
-        allowCredits: allow,
-      });
-    });
-  }
+}
+function Sketch({ screens }: { screens: Brief["sketch"] }) {
+  const [index, set] = useState(0);
+  const screen = screens[index];
   return (
-    <section className="integration-screen">
-      <div className="intro">
-        <h1 tabIndex={-1}>Asistente de IA</h1>
-        <p>
-          Explora los requisitos de una idea, resuelve contradicciones y genera
-          un plan técnico provisional.
-        </p>
-      </div>
-      <div className="ai-provider-status">
-        <div>
-          <strong>
-            {providers.isLoading
-              ? "Consultando proveedor…"
-              : providers.isError
-                ? "No se pudo consultar el proveedor"
-                : selected
-                  ? selected.name
-                  : "Sin proveedor configurado"}
-          </strong>
-          <p>
-            {selected
-              ? selected.model +
-                " · " +
-                (selected.billing === "free"
-                  ? "Cuota gratuita declarada"
-                  : "Créditos propios")
-              : providers.isLoading || providers.isError
-                ? null
-                : "Añade una clave para empezar a utilizar el modelo."}
-          </p>
-          {selected && (
-            <p className="fine-note">
-              Tu idea y contexto se envían a este proveedor al analizar el
-              proyecto.
-            </p>
-          )}
-        </div>
-        <button className="text-button" onClick={onSettings}>
-          {selected ? "Cambiar proveedor" : "Configurar proveedor"}{" "}
-          <ArrowRight size={16} />
-        </button>
-        {providers.isError && (
-          <button
-            className="secondary"
-            onClick={() => void providers.refetch()}
-          >
-            Reintentar
+    <section className="sketch">
+      <small>
+        Boceto · {index + 1} de {screens.length}
+      </small>
+      <h3>{screen.screen}</h3>
+      <p>{screen.content}</p>
+      <div className="actions">
+        {index > 0 && (
+          <button className="text-button" onClick={() => set(index - 1)}>
+            Anterior
           </button>
         )}
-      </div>
-      {failure && (
-        <p className="error" role="alert">
-          {failure}
-        </p>
-      )}
-      {work.isPending && (
-        <p className="muted-status loading-state" role="status">
-          <Clock3 size={18} /> Esperando respuesta del modelo…
-        </p>
-      )}
-      {!session ? (
-        <form
-          className="connection-form ai-idea-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start();
-          }}
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => set((index + 1) % screens.length)}
         >
-          <h2>Nuevo proyecto de exploración</h2>
-          <label htmlFor="ai-idea">¿Qué quieres crear?</label>
-          <textarea
-            id="ai-idea"
-            value={idea}
-            onChange={(e) => setIdea(e.target.value)}
-            placeholder="Describe qué quieres conseguir"
-            required
-            maxLength={4000}
-            rows={4}
-          />
-          <label htmlFor="ai-context">
-            Contexto y restricciones (opcional)
-          </label>
-          <textarea
-            id="ai-context"
-            value={context}
-            onChange={(e) => setContext(e.target.value)}
-            placeholder="Usuarios, presupuesto, comportamientos o dudas…"
-            maxLength={8000}
-            rows={3}
-          />
-          <label htmlFor="ai-locale">Idioma del encargo</label>
-          <select
-            id="ai-locale"
-            value={locale}
-            onChange={(e) => setLocale(e.target.value as "es" | "en")}
-          >
-            <option value="es">Español</option>
-            <option value="en">English</option>
-          </select>
-          <button
-            className="primary"
-            disabled={work.isPending || !selected || !idea.trim()}
-            type="submit"
-          >
-            Analizar idea <ArrowRight size={18} />
+          {index === screens.length - 1 ? "Volver al inicio" : screen.action}
+        </button>
+      </div>
+    </section>
+  );
+}
+function Delivery({
+  project,
+  settings,
+  approve,
+  disabled,
+}: {
+  project: Project;
+  settings: () => void;
+  approve: () => void;
+  disabled: boolean;
+}) {
+  const snapshot = project.approvedSnapshotId;
+  const revision = project.studio!.revision;
+  const files = useQuery({
+    queryKey: ["package", project.id, revision, snapshot],
+    queryFn: () =>
+      api<Record<string, string>>(
+        path(project.id) +
+          (snapshot
+            ? "/exports?snapshot=" + snapshot
+            : "/preview?revision=" + revision),
+      ),
+  });
+  const [notice, setNotice] = useState("");
+  const instruction =
+    project.idea.locale === "es"
+      ? "Lee AGENTS.md e implementa y verifica el proyecto completo siguiendo el encargo aprobado."
+      : "Read AGENTS.md and implement and verify the whole approved project.";
+  async function copy(value: string) {
+    const refreshed = await files.refetch();
+    if (refreshed.isError || !refreshed.data) return;
+    try {
+      await navigator.clipboard.writeText(
+        value === instruction ? instruction : refreshed.data["PROMPT.md"],
+      );
+      setNotice("Copiado al portapapeles.");
+    } catch {
+      setNotice("No se pudo copiar. Selecciona el texto o descarga el ZIP.");
+    }
+  }
+  async function download() {
+    const refreshed = await files.refetch();
+    if (refreshed.isError || !refreshed.data) return;
+    const data = zipSync(
+      Object.fromEntries(
+        Object.entries(refreshed.data).map(([k, v]) => [k, strToU8(v)]),
+      ),
+    );
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([new Uint8Array(data).buffer], { type: "application/zip" }),
+    );
+    link.download = "masterpilot.zip";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  if (files.isError)
+    return (
+      <p role="alert">
+        {errorText(files.error)}{" "}
+        <button className="text-button" onClick={() => files.refetch()}>
+          Reintentar
+        </button>
+      </p>
+    );
+  if (!files.data) return <p role="status">Preparando documentos…</p>;
+  return (
+    <section className="package">
+      <h2>{snapshot ? "Tu proyecto está listo" : "Revisa tu encargo"}</h2>
+      <details>
+        <summary>Ver los {Object.keys(files.data).length} archivos</summary>
+        {Object.entries(files.data).map(([name, value]) => (
+          <details key={name}>
+            <summary>{name}</summary>
+            <pre>{value}</pre>
+          </details>
+        ))}
+      </details>
+      {!snapshot ? (
+        <>
+          <p>
+            Al aprobar, guardas esta versión. Podrás decidir después si quieres
+            enviarla a GitHub.
+          </p>
+          <button disabled={disabled} className="primary" onClick={approve}>
+            Aprobar encargo <Check size={18} />
           </button>
-        </form>
+        </>
       ) : (
-        <div className="ai-result">
-          <div className="section-heading">
-            <div>
-              <h2 ref={resultHeading} tabIndex={-1}>
-                {session.title ?? "Tu proyecto"}
-              </h2>
-              <p>{session.idea.idea}</p>
-            </div>
+        <>
+          <GithubPublish
+            sessionId={project.id}
+            snapshot={snapshot}
+            onSettings={settings}
+          />
+          <h3>Para empezar desde el repositorio o ZIP</h3>
+          <p>{instruction}</p>
+          <div className="actions">
+            <button className="secondary" onClick={() => copy(instruction)}>
+              <Copy size={17} /> Copiar instrucción
+            </button>
+            <button className="secondary" onClick={download}>
+              <Download size={17} /> Descargar ZIP
+            </button>
             <button
-              className="secondary compact-action"
-              disabled={work.isPending}
-              onClick={() => {
-                setSession(null);
-                setIdea("");
-                setContext("");
-              }}
+              className="text-button"
+              onClick={() => copy(files.data!["PROMPT.md"])}
             >
-              <Plus size={18} /> Nuevo
+              Copiar encargo completo
             </button>
           </div>
-          <div className="provider-actions project-actions">
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => {
-                setProjectName(session.title ?? session.idea.idea.slice(0, 80));
-                setRenaming(true);
-              }}
-            >
-              Renombrar
-            </button>
-            <button
-              className="text-button"
-              type="button"
-              disabled={work.isPending}
-              onClick={() => modifyProject(session.id, "duplicate", {})}
-            >
-              Duplicar
-            </button>
-            <button
-              className="text-button"
-              type="button"
-              disabled={work.isPending}
-              onClick={() =>
-                modifyProject(session.id, "archive", {
-                  archived: !session.archivedAt,
-                })
-              }
-            >
-              {session.archivedAt ? "Restaurar" : "Archivar"}
-            </button>
-            <button
-              className="text-button"
-              type="button"
-              disabled={work.isPending}
-              onClick={() => removeProject(session.id)}
-            >
-              Eliminar
-            </button>
-          </div>
-          {renaming && (
-            <form
-              className="repo-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                modifyProject(session.id, "rename", { title: projectName });
-              }}
-            >
-              <div>
-                <label htmlFor="project-title">Nombre del proyecto</label>
-                <input
-                  id="project-title"
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                  maxLength={100}
-                  required
-                />
-              </div>
-              <button
-                className="primary"
-                type="submit"
-                disabled={work.isPending}
-              >
-                Guardar nombre
-              </button>
-              <button
-                className="secondary"
-                type="button"
-                onClick={() => setRenaming(false)}
-              >
-                Cancelar
-              </button>
-            </form>
-          )}
-          {session.archivedAt && (
-            <p className="fine-note">
-              Proyecto archivado. Restáuralo para continuar.
-            </p>
-          )}
-          {session.experimentKind === "synthetic" && (
-            <p className="fine-note">
-              Caso de prueba sintético, separado de los ensayos reales.
-            </p>
-          )}
-          {session.lastError && (
-            <p className="error" role="alert">
-              {errorMessages[session.lastError] ?? session.lastError}
-            </p>
-          )}
-          {!session.discovery ? (
-            <>
-              <p>
-                El análisis está pendiente. Puedes retomarlo utilizando el
-                proveedor seleccionado.
-              </p>
-              <button
-                className="primary"
-                onClick={() => next(session)}
-                disabled={work.isPending || !selected || !!session.archivedAt}
-              >
-                Retomar análisis
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="integration-section">
-                <h2>Requisitos identificados</h2>
-                <ul className="ai-list">
-                  {session.discovery.requirements.map((r) => (
-                    <li key={r.id}>
-                      <strong>{r.id}</strong> {r.description}
-                      <small>
-                        {r.mandatory ? "Obligatorio" : "Opcional"} ·{" "}
-                        {(
-                          {
-                            idea: "Idea inicial",
-                            context: "Contexto",
-                            clarification: "Aclaración",
-                            assumption: "Supuesto",
-                          } as Record<string, string>
-                        )[r.source] ?? r.source}
-                      </small>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              {session.discovery.contradictions.length > 0 && (
-                <div className="integration-section">
-                  <h2>Contradicciones</h2>
-                  {session.discovery.contradictions.map((conflict, i) => (
-                    <div className="conflict-row" key={i}>
-                      <p>{conflict.first}</p>
-                      <p>{conflict.second}</p>
-                      <strong>{conflict.question}</strong>
-                      <button
-                        type="button"
-                        className="text-button"
-                        disabled={work.isPending || !!session.archivedAt}
-                        onClick={() => answerQuestion(conflict.question)}
-                      >
-                        Resolver contradicción <ArrowRight size={16} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {session.discovery.questions.length > 0 && (
-                <div className="integration-section">
-                  <h2>Preguntas abiertas</h2>
-                  <ul className="plain-list">
-                    {session.discovery.questions.map((q, i) => (
-                      <li key={i}>
-                        {q}{" "}
-                        <button
-                          type="button"
-                          className="text-button"
-                          disabled={work.isPending || !!session.archivedAt}
-                          onClick={() => answerQuestion(q)}
-                        >
-                          Responder <ArrowRight size={16} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {session.discovery.assumptions.length > 0 && (
-                <div className="integration-section">
-                  <h2>Supuestos</h2>
-                  <ul className="plain-list">
-                    {session.discovery.assumptions.map((q, i) => (
-                      <li key={i}>{q}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <form
-                className="connection-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  clarify();
-                }}
-              >
-                <label htmlFor="clarification">
-                  Aclarar o corregir una decisión
-                </label>
-                <textarea
-                  id="clarification"
-                  ref={clarificationField}
-                  rows={3}
-                  value={clarification}
-                  onChange={(e) => setClarification(e.target.value)}
-                  placeholder="Explica qué debe hacer el producto…"
-                  maxLength={4000}
-                />
-                <button
-                  type="submit"
-                  className="secondary"
-                  disabled={
-                    work.isPending ||
-                    !selected ||
-                    !!session.archivedAt ||
-                    !clarification.trim()
-                  }
-                >
-                  <MessageSquare size={18} /> Actualizar descubrimiento
-                </button>
-              </form>
-              {!session.plan && !session.discovery.contradictions.length && (
-                <button
-                  className="primary"
-                  disabled={work.isPending || !selected || !!session.archivedAt}
-                  onClick={() => next(session)}
-                >
-                  Generar plan provisional <ArrowRight size={18} />
-                </button>
-              )}
-            </>
-          )}
-          {session.clarifications.length > 0 && (
-            <section className="integration-section">
-              <details>
-                <summary>
-                  Historial de aclaraciones ({session.clarifications.length})
-                </summary>
-                <ol className="plain-list">
-                  {session.clarifications.map((entry, index) => (
-                    <li key={index}>
-                      <strong>
-                        {new Date(entry.at).toLocaleString("es-ES")}
-                      </strong>
-                      <p>{entry.answer}</p>
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            </section>
-          )}
-          {session.plan && (
-            <div className="integration-section">
-              <div className="section-heading">
-                <div>
-                  <h2>
-                    {session.approvedAt ? "Plan aprobado" : "Plan provisional"}
-                  </h2>
-                  <p>
-                    Referencias de requisitos, tareas y pruebas comprobadas.
-                  </p>
-                </div>
-                <Check size={22} aria-hidden="true" />
-              </div>
-              {session.plan.unresolved.length > 0 && (
-                <p className="fine-note">
-                  Hay decisiones pendientes. Acláralas antes de aprobar el
-                  proyecto.
-                </p>
-              )}
-              {session.plan.unresolved.length > 0 && (
-                <ul className="plain-list">
-                  {session.plan.unresolved.map((question, index) => (
-                    <li key={index}>{question}</li>
-                  ))}
-                </ul>
-              )}
-              <h3>Arquitectura</h3>
-              <ul className="ai-list">
-                {session.plan.architecture.map((item, i) => (
-                  <li key={i}>
-                    <strong>{item.component}</strong>
-                    <p>{item.rationale}</p>
-                  </li>
-                ))}
-              </ul>
-              <h3>Tareas</h3>
-              <ul className="ai-list">
-                {session.plan.tasks.map((item) => (
-                  <li key={item.id}>
-                    <strong>{item.id}</strong> {item.description}
-                    <small>{item.requirementIds.join(", ")}</small>
-                  </li>
-                ))}
-              </ul>
-              <h3>Pruebas de aceptación</h3>
-              <ul className="ai-list">
-                {session.plan.tests.map((item) => (
-                  <li key={item.id}>
-                    <strong>
-                      {item.id} ({item.requirementId})
-                    </strong>{" "}
-                    {item.criterion}
-                  </li>
-                ))}
-              </ul>
-              {!session.approvedAt &&
-                !session.plan.unresolved.length &&
-                !session.discovery?.contradictions.length && (
-                  <div className="approval-area">
-                    <p>
-                      Comprueba el plan y los supuestos antes de aprobar esta
-                      versión.
-                    </p>
-                    <button
-                      className="primary"
-                      disabled={work.isPending || !!session.archivedAt}
-                      onClick={approve}
-                    >
-                      Aprobar encargo <Check size={18} />
-                    </button>
-                  </div>
-                )}
-            </div>
-          )}
-          {session.approvedAt && (
-            <section className="integration-section">
-              <h2>Entrega aprobada</h2>
-              <p>Esta versión queda guardada de forma inmutable.</p>
-              {exports.isLoading ? (
-                <p role="status">Preparando documentos…</p>
-              ) : exports.isError ? (
-                <p role="alert" className="error">
-                  {errorText(exports.error)}
-                </p>
-              ) : (
-                exports.data && (
-                  <>
-                    <div className="delivery-actions">
-                      <button
-                        className="primary"
-                        onClick={() => downloadPackage(exports.data!)}
-                      >
-                        <ArrowDownToLine size={18} /> Descargar paquete
-                      </button>
-                      <button
-                        className="secondary"
-                        onClick={() => copyPrompt(exports.data!)}
-                      >
-                        <Clipboard size={18} /> Copiar prompt maestro
-                      </button>
-                    </div>
-                    {deliveryNotice && (
-                      <p role="status" className="notice">
-                        {deliveryNotice}
-                      </p>
-                    )}
-                    <GithubPublish
-                      files={exports.data}
-                      onSettings={onSettings}
-                    />
-                  </>
-                )
-              )}
-            </section>
-          )}
-          {session.metrics.length > 0 && (
-            <div className="integration-section">
-              <h2>Consumo de la sesión</h2>
-              {session.metrics.map((metric, i) => (
-                <p key={i}>
-                  {metric.model} · {Math.round(metric.latencyMs)} ms ·{" "}
-                  {metric.usage
-                    ? metric.usage.inputTokens +
-                      " tokens de entrada / " +
-                      metric.usage.outputTokens +
-                      " de salida"
-                    : "Consumo no disponible"}
-                </p>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {sessions.isError && (
-        <div className="error" role="alert">
-          No se pudo consultar el historial.{" "}
-          <button className="secondary" onClick={() => void sessions.refetch()}>
-            Reintentar
-          </button>
-        </div>
-      )}
-      {sessions.isLoading && <p role="status">Cargando proyectos…</p>}
-      {sessions.data && sessions.data.length > 0 && (
-        <section className="integration-section">
-          <div className="section-heading">
-            <h2>Proyectos guardados</h2>
-            <button
-              className="text-button"
-              onClick={() => setShowArchived(!showArchived)}
-            >
-              {showArchived ? "Ver activos" : "Ver archivados"}
-            </button>
-          </div>
-          <div className="saved-sessions">
-            {sessions.data
-              .filter((item) => !!item.archivedAt === showArchived)
-              .map((item) => (
-                <button
-                  type="button"
-                  className="session-row"
-                  key={item.id}
-                  disabled={work.isPending}
-                  onClick={() => {
-                    setSession(item);
-                    setClarification("");
-                    setFailure("");
-                    setRenaming(false);
-                    requestAnimationFrame(() => {
-                      resultHeading.current?.focus();
-                      resultHeading.current?.scrollIntoView({ block: "start" });
-                    });
-                  }}
-                >
-                  <span>{item.title ?? item.idea.idea}</span>
-                  <small>
-                    {item.experimentKind === "synthetic" ? "Prueba · " : ""}
-                    {item.approvedAt
-                      ? "Plan aprobado"
-                      : item.status === "complete"
-                        ? "Plan provisional"
-                        : item.status === "paused"
-                          ? "Pendiente"
-                          : "En curso"}
-                  </small>
-                  <ArrowRight size={17} />
-                </button>
-              ))}
-          </div>
-        </section>
+          <p role="status">{notice}</p>
+        </>
       )}
     </section>
   );
+}
+
+export function AiWorkspace() {
+  const client = useQueryClient();
+  const prefs = usePreferences();
+  const profiles = useQuery({
+    queryKey: ["providers"],
+    queryFn: () => api<ProviderProfile[]>("/providers"),
+  });
+  const provider = profiles.data?.find((p) => p.selected);
+  const sessions = useQuery({
+    queryKey: ["ai-sessions"],
+    queryFn: () => api<Project[]>("/ai/sessions"),
+  });
+  const [panel, setPanel] = useState<"chat" | "projects" | "settings">("chat");
+  const [restore, setRestore] = useState(() => read("active"));
+  const [project, setProject] = useState<Project | null>(null);
+  const [idea, setIdea] = useState(() => read("studio.idea"));
+  const [context, setContext] = useState(() => read("studio.context"));
+  const [answer, setAnswer] = useState("");
+  const [choice, choose] = useState("");
+  const [busy, setBusy] = useState("");
+  const [failure, setFailure] = useState("");
+  const [archived, setArchived] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [summary, setSummary] = useState("");
+  const decisionLabels = {
+    confirmed: "Confirmada",
+    delegated: "Delegada",
+    pending: "Pendiente",
+    conflict: "En conflicto",
+    replaced: "Sustituida",
+    proposed: "Propuesta",
+  };
+  const [previous] = useState(legacy);
+  const s = project?.studio;
+  const brief = s?.brief;
+  const q = brief?.question;
+  const blocked = s?.review?.findings.some((f) => f.severity === "blocker");
+  const approved = !!(project?.approvedSnapshotId && s?.review);
+  const locked = !!busy || !!project?.archivedAt;
+  const draftKey = "answer." + project?.id + "." + s?.revision;
+  useEffect(() => {
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const apply = () =>
+      (document.documentElement.dataset.theme =
+        prefs.theme === "system"
+          ? media.matches
+            ? "dark"
+            : "light"
+          : prefs.theme);
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [prefs.theme]);
+  useEffect(() => {
+    if (!restore || !sessions.data) return;
+    const found = sessions.data.find((p) => p.id === restore);
+    if (found) open(found);
+    setRestore("");
+  }, [restore, sessions.data]);
+  function focus() {
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      document.querySelector<HTMLElement>("main h1")?.focus();
+    });
+  }
+  function navigate(next: typeof panel) {
+    setPanel(next);
+    focus();
+  }
+  function open(p: Project | null) {
+    setRestore("");
+    remember("active", p?.id ?? "");
+    setProject(p);
+    setEditing(false);
+    setFailure("");
+    choose(p ? read("choice." + p.id + "." + p.studio?.revision) : "");
+    setAnswer(p ? read("answer." + p.id + "." + p.studio?.revision) : "");
+    navigate("chat");
+  }
+  function draft(value: string, extra: string) {
+    setIdea(value);
+    setContext(extra);
+    if (!remember("studio.idea", value) || !remember("studio.context", extra))
+      setFailure("El navegador no pudo guardar el borrador.");
+  }
+  async function perform(task: () => Promise<void>) {
+    if (busy) return;
+    setBusy("Guardando…");
+    setFailure("");
+    try {
+      await task();
+    } catch (e) {
+      setFailure(errorText(e));
+    } finally {
+      setBusy("");
+      void client.invalidateQueries({ queryKey: ["ai-sessions"] });
+      focus();
+    }
+  }
+  function manage(operation: string) {
+    if (!project) return;
+    const title =
+      operation === "rename"
+        ? window.prompt("Nombre del proyecto", project.title)?.trim()
+        : undefined;
+    if (operation === "rename" && !title) return;
+    if (
+      operation === "delete" &&
+      !confirm(
+        "¿Quitar de la lista? Las versiones anteriores se conservan localmente.",
+      )
+    )
+      return;
+    void perform(async () => {
+      if (operation === "delete") {
+        await api(path(project.id), "DELETE");
+        open(null);
+      } else
+        open(
+          await api<Project>(path(project.id) + "/" + operation, "POST", {
+            title,
+            archived: !project.archivedAt,
+          }),
+        );
+    });
+  }
+  function run(action: Command["action"], message = "") {
+    if (!provider || locked) return;
+    if (
+      (action === "delegate" || action === "finish") &&
+      response &&
+      !confirm("¿Delegar sin enviar tu borrador?")
+    )
+      return;
+    const paid = provider.billing === "credits";
+    const calls =
+      action === "prepare" || action === "repair"
+        ? 3
+        : action === "continue" && s?.pending === "blueprint"
+          ? 3
+          : action === "continue" && s?.pending === "implementation"
+            ? 2
+            : 1;
+    if (
+      paid &&
+      !confirm(
+        "Usar " +
+          provider.name +
+          " puede consumir créditos en hasta " +
+          calls +
+          " solicitudes. ¿Continuar?",
+      )
+    )
+      return;
+    void perform(async () => {
+      let current = project;
+      if (!current) {
+        current = await api<Project>("/ai/sessions", "POST", {
+          idea,
+          context,
+          locale: prefs.locale,
+        });
+        remember("active", current.id);
+        setProject(current);
+        draft("", "");
+      }
+      for (let i = 0; i < (paid ? calls : calls + 3); i++) {
+        const stage = current.studio?.pending;
+        setBusy(
+          action === "prepare" || action === "repair" || stage === "blueprint"
+            ? "Preparando el diseño…"
+            : stage === "implementation"
+              ? "Organizando las tareas y pruebas…"
+              : stage === "review"
+                ? "Revisando el encargo…"
+                : "Estudiando tu propuesta…",
+        );
+        current = await api<Project>(path(current.id) + "/turn", "POST", {
+          providerId: provider.id,
+          allowCredits: paid,
+          revision: current.studio?.revision ?? 0,
+          action,
+          answer: message,
+        });
+        setProject(current);
+        setEditing(false);
+        choose("");
+        setAnswer("");
+        remember(draftKey, "");
+        if (current.lastError) break;
+        if (
+          !paid &&
+          current.studio?.review?.findings.some(
+            (f) => f.severity === "blocker",
+          ) &&
+          current.studio.repairs === 0 &&
+          action === "continue"
+        ) {
+          action = "repair";
+          message = "";
+          continue;
+        }
+        if (!current.studio?.pending) break;
+        action = "continue";
+        message = "";
+      }
+    });
+  }
+  function approve() {
+    if (!project || !s) return;
+    void perform(async () =>
+      open(
+        await api<Project>(path(project.id) + "/approve", "POST", {
+          revision: s.revision,
+        }),
+      ),
+    );
+  }
+  const response = [choice, answer.trim()].filter(Boolean).join("\n");
+  const available = !!provider && !locked;
+  const history = sessions.data?.filter((p) => !!p.archivedAt === archived);
+  return (
+    <>
+      <a className="skip" href="#main">
+        Ir al contenido
+      </a>
+      <header className="mast">
+        <nav aria-label="Principal">
+          <button className="brand" onClick={() => navigate("chat")}>
+            <BookOpen size={24} />
+            <span>
+              Master<span className="brand-accent">Pilot</span>
+            </span>
+          </button>
+          <button
+            aria-current={panel === "projects" ? "page" : undefined}
+            aria-label="Proyectos"
+            disabled={!!busy}
+            onClick={() => navigate(panel === "projects" ? "chat" : "projects")}
+          >
+            <FolderOpen size={19} />
+            <span>Proyectos</span>
+          </button>
+          <button
+            aria-current={panel === "settings" ? "page" : undefined}
+            aria-label="Conexiones y ajustes"
+            disabled={!!busy}
+            onClick={() => navigate(panel === "settings" ? "chat" : "settings")}
+          >
+            <Settings size={19} />
+            <span>Ajustes</span>
+          </button>
+        </nav>
+      </header>
+      <main id="main">
+        {panel !== "chat" && (
+          <button className="back text-button" onClick={() => navigate("chat")}>
+            <ArrowLeft size={18} /> Volver a la conversación
+          </button>
+        )}
+        {panel === "settings" ? (
+          <Connections />
+        ) : panel === "projects" ? (
+          <section className="studio">
+            <h1 tabIndex={-1}>Proyectos</h1>
+            <div className="actions">
+              <button className="primary" onClick={() => open(null)}>
+                <Plus size={18} /> Nuevo proyecto
+              </button>
+              <button
+                className="text-button"
+                onClick={() => setArchived(!archived)}
+              >
+                {archived ? "Ver activos" : "Ver archivados"}
+              </button>
+            </div>
+            {sessions.isError ? (
+              <button className="secondary" onClick={() => sessions.refetch()}>
+                Error al cargar. Reintentar
+              </button>
+            ) : sessions.isLoading ? (
+              <p>Cargando proyectos…</p>
+            ) : !history?.length ? (
+              <p>Aún no hay proyectos en esta lista.</p>
+            ) : (
+              history.map((p) => (
+                <button
+                  key={p.id}
+                  className="session-row"
+                  onClick={() => open(p)}
+                >
+                  <span>{p.title}</span>
+                  <small>
+                    {p.experimentKind === "synthetic" ? "Prueba · " : ""}
+                    {!p.studio
+                      ? "Anterior"
+                      : p.approvedSnapshotId
+                        ? "Aprobado"
+                        : p.studio.review
+                          ? "Revisión"
+                          : "En curso"}
+                  </small>
+                  <ArrowRight size={18} />
+                </button>
+              ))
+            )}
+          </section>
+        ) : (
+          <section className="studio">
+            {project && (
+              <div className="projectbar">
+                <details>
+                  <summary>{project.title}</summary>
+                  <div className="actions">
+                    {Object.entries({
+                      rename: "Renombrar",
+                      duplicate: "Duplicar",
+                      archive: project.archivedAt ? "Restaurar" : "Archivar",
+                      delete: "Eliminar",
+                    }).map(([op, label]) => (
+                      <button
+                        key={op}
+                        disabled={!!busy}
+                        className="text-button"
+                        onClick={() => manage(op)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+                <button
+                  className="text-button"
+                  disabled={!!busy}
+                  onClick={() => open(null)}
+                >
+                  <Plus size={16} /> Nuevo
+                </button>
+              </div>
+            )}
+            <h1 tabIndex={-1}>
+              {!project
+                ? "¿Qué quieres crear?"
+                : project.archivedAt
+                  ? "Proyecto archivado"
+                  : approved
+                    ? "Entrega aprobada"
+                    : s?.review
+                      ? "Revisión del proyecto"
+                      : (q?.prompt ??
+                        (brief ? "Así quedaría tu proyecto" : "Tu idea"))}
+            </h1>
+            {busy && (
+              <p role="status" className="notice">
+                {busy}
+              </p>
+            )}
+            {failure && (
+              <p role="alert" className="error">
+                {failure}{" "}
+                {project && (
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      perform(async () =>
+                        open(await api<Project>(path(project.id))),
+                      )
+                    }
+                  >
+                    Recargar proyecto
+                  </button>
+                )}
+              </p>
+            )}
+            {project?.lastError && s && !busy && (
+              <p className="error" role="alert">
+                {errorMessages[project.lastError] ?? "Revisa el proyecto."}
+              </p>
+            )}
+            <div className="providerline">
+              {profiles.isLoading ? (
+                "Consultando conexión…"
+              ) : profiles.isError ? (
+                <button
+                  className="text-button"
+                  onClick={() => profiles.refetch()}
+                >
+                  Error de conexión. Reintentar
+                </button>
+              ) : provider ? (
+                <span>
+                  Enviarás tus respuestas a {provider.name} ·{" "}
+                  {provider.billing === "credits"
+                    ? "Usa créditos"
+                    : "Cuota gratuita declarada"}
+                </span>
+              ) : (
+                "Conecta un proveedor de IA para empezar."
+              )}
+              <button
+                className="text-button"
+                disabled={!!busy}
+                onClick={() => navigate("settings")}
+              >
+                {provider ? "Cambiar proveedor" : "Configurar proveedor"}
+              </button>
+            </div>
+            {!project && (
+              <>
+                <p className="lead">
+                  Cuéntame qué tienes en mente y para quién. Te ayudaré a darle
+                  forma y prepararé el plan para construirlo.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run("start");
+                  }}
+                >
+                  <div className="composer">
+                    <textarea
+                      aria-label="Tu idea"
+                      required
+                      value={idea}
+                      onChange={(e) => draft(e.target.value, context)}
+                      rows={5}
+                      maxLength={4000}
+                      placeholder="Quiero crear un juego para mis directos en el que…"
+                    />
+                    <div className="actions">
+                      <select
+                        aria-label="Idioma del proyecto"
+                        value={prefs.locale}
+                        onChange={(e) =>
+                          prefs.setLocale(e.target.value as "es" | "en")
+                        }
+                      >
+                        <option value="es">Español</option>
+                        <option value="en">English</option>
+                      </select>
+                      <button
+                        className="primary"
+                        disabled={!idea.trim() || !available}
+                      >
+                        Empezar <ArrowRight size={18} />
+                      </button>
+                    </div>
+                  </div>
+                  <details open={!!context || undefined}>
+                    <summary>Añadir contexto o límites</summary>
+                    <textarea
+                      aria-label="Contexto"
+                      rows={3}
+                      maxLength={8000}
+                      value={context}
+                      onChange={(e) => draft(idea, e.target.value)}
+                    />
+                  </details>
+                </form>
+                {previous.idea && (
+                  <button
+                    className="text-button"
+                    onClick={() => {
+                      const match = sessions.data?.find(
+                        (p) =>
+                          p.idea.idea === previous.idea &&
+                          (p.idea.context ?? "") === previous.context,
+                      );
+                      if (match) {
+                        open(match);
+                        return;
+                      }
+                      if (
+                        !idea ||
+                        confirm("¿Sustituir el borrador por la idea anterior?")
+                      )
+                        draft(previous.idea, previous.context);
+                    }}
+                  >
+                    Recuperar idea anterior
+                  </button>
+                )}
+              </>
+            )}
+
+            {project && !s && (
+              <>
+                <p>{project.idea.idea}</p>
+                {project.discovery && (
+                  <details>
+                    <summary>Antecedentes de la versión anterior</summary>
+                    {project.discovery.requirements.map((r) => (
+                      <p key={r.id}>{r.description}</p>
+                    ))}
+                  </details>
+                )}
+                <button
+                  disabled={!available}
+                  className="primary"
+                  onClick={() => run("start")}
+                >
+                  Iniciar conversación
+                </button>
+              </>
+            )}
+            {project && s && (
+              <>
+                {s.pending && !busy && (
+                  <button
+                    className="primary"
+                    disabled={!available}
+                    onClick={() => run("continue")}
+                  >
+                    Retomar proyecto
+                  </button>
+                )}
+                {brief && (
+                  <>
+                    {!s.pending && !approved && !s.review && q && (
+                      <fieldset disabled={locked} className="choices">
+                        <legend className="sr-only">Opciones</legend>
+                        {q.options.map((o, i) => (
+                          <label key={i}>
+                            <input
+                              type="radio"
+                              name="choice"
+                              checked={choice === o.label}
+                              onChange={() => {
+                                choose(o.label);
+                                remember(
+                                  "choice." + project.id + "." + s.revision,
+                                  o.label,
+                                );
+                              }}
+                            />
+                            <span>
+                              <strong>{o.label}</strong>{" "}
+                              {i === q.recommended && <b>Recomendada</b>}
+                              <span>{o.effect}</span>
+                              {i === q.recommended && (
+                                <span className="why">{q.reason}</span>
+                              )}
+                            </span>
+                          </label>
+                        ))}
+                      </fieldset>
+                    )}
+                    {!q && !s.review && <p className="lead">{brief.summary}</p>}
+                    {!approved && !s.pending && q && renderAnswer()}
+                    {s.review && (
+                      <>
+                        <p>{s.review.assessment}</p>
+                        {s.review.findings.map((f, i) => (
+                          <div key={i} className="issue">
+                            <strong>
+                              {f.severity === "blocker"
+                                ? "Requiere corrección"
+                                : "Sugerencia"}{" "}
+                              · {f.location}
+                            </strong>
+                            <p>
+                              {f.evidence} {f.impact}
+                            </p>
+                            <p>{f.fix}</p>
+                          </div>
+                        ))}
+                        {blocked && s.repairs < 2 && (
+                          <button
+                            disabled={!available}
+                            className="primary"
+                            onClick={() => run("repair")}
+                          >
+                            Corregir y volver a revisar
+                          </button>
+                        )}
+                        {!blocked && !project.archivedAt && (
+                          <Delivery
+                            key={s.revision}
+                            project={project}
+                            approve={approve}
+                            settings={() => navigate("settings")}
+                            disabled={locked}
+                          />
+                        )}
+                      </>
+                    )}
+                    <details key={s.revision} open={!q && !s.review}>
+                      <summary>Resumen del proyecto</summary>
+                      {(q || s.review) && <p>{brief.summary}</p>}
+                      <h3>Para quién</h3>
+                      <p>{brief.audience}</p>
+                      <h3>Objetivo</h3>
+                      <p>{brief.goal}</p>
+                      <h3>Ejemplo de uso</h3>
+                      <p>{brief.example}</p>
+                      {!!brief.sketch.length && (
+                        <Sketch screens={brief.sketch} />
+                      )}
+                      <h3>Decisiones</h3>
+                      {brief.decisions.map((d, i) => (
+                        <p key={i}>
+                          <strong>{d.choice}</strong> ·{" "}
+                          {d.status
+                            ? decisionLabels[d.status]
+                            : d.source === "client"
+                              ? "Tu elección"
+                              : d.source === "delegated"
+                                ? "Delegada"
+                                : "Propuesta del estudio"}
+                          {d.turn !== undefined &&
+                            (d.turn === 0
+                              ? " · Idea inicial"
+                              : " · Respuesta " + d.turn)}
+                          <br />
+                          {d.reason}
+                        </p>
+                      ))}
+                      {!!brief.constraints.length && (
+                        <>
+                          <h3>Condiciones</h3>
+                          <p>{brief.constraints.join(" · ")}</p>
+                        </>
+                      )}
+                      {!!brief.excluded.length && (
+                        <>
+                          <h3>Para más adelante</h3>
+                          <p>{brief.excluded.join(" · ")}</p>
+                        </>
+                      )}
+                      {!locked && (
+                        <button
+                          className="text-button"
+                          onClick={() => {
+                            setSummary(
+                              [
+                                brief.summary,
+                                brief.goal,
+                                brief.audience,
+                                ...brief.decisions.map((d) => d.choice),
+                                ...brief.constraints,
+                                ...brief.excluded.map(
+                                  (x) => "Fuera de la primera versión: " + x,
+                                ),
+                              ].join("\n"),
+                            );
+                            setEditing(true);
+                          }}
+                        >
+                          Editar resumen
+                        </button>
+                      )}
+                      {editing && (
+                        <>
+                          <textarea
+                            aria-label="Editar resumen"
+                            rows={6}
+                            value={summary}
+                            maxLength={7600}
+                            onChange={(e) => setSummary(e.target.value)}
+                          />
+                          <div className="actions">
+                            <button
+                              className="primary"
+                              disabled={
+                                !available ||
+                                !summary.trim() ||
+                                summary.length > 7600
+                              }
+                              onClick={() =>
+                                run("answer", "Resumen corregido: " + summary)
+                              }
+                            >
+                              Actualizar propuesta
+                            </button>
+                            <button
+                              className="secondary"
+                              onClick={() => setEditing(false)}
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </details>
+                    {!q && !s.pending && !s.review && (
+                      <button
+                        className="primary"
+                        disabled={!available}
+                        onClick={() => run("prepare")}
+                      >
+                        Preparar y revisar el encargo <ArrowRight size={18} />
+                      </button>
+                    )}
+                    {!q && !s.pending && !project.archivedAt && (
+                      <details open={!!blocked}>
+                        <summary>Corregir la propuesta</summary>
+                        {approved && (
+                          <p>
+                            Al enviar cambios tendrás que revisar y aprobar la
+                            nueva versión.
+                          </p>
+                        )}
+                        {renderAnswer()}
+                      </details>
+                    )}
+                  </>
+                )}
+                <details>
+                  <summary>Conversación anterior</summary>
+                  <p>{project.idea.idea}</p>
+                  {s.turns.map((t, i) => (
+                    <div key={i}>
+                      <strong>
+                        {t.previous?.question?.prompt ?? "Revisión"}
+                      </strong>
+                      <p>{t.answer}</p>
+                      {t.previous?.summary && (
+                        <details>
+                          <summary>Antes de la respuesta {i + 1}</summary>
+                          <p>{t.previous.summary}</p>
+                          {t.previous.decisions.map((d, j) => (
+                            <p key={j}>
+                              {d.choice}
+                              {!brief?.decisions.some(
+                                (active) => active.choice === d.choice,
+                              ) && " · Sustituida"}
+                            </p>
+                          ))}
+                        </details>
+                      )}
+                    </div>
+                  ))}
+                </details>
+                {!!project.metrics.length && (
+                  <details>
+                    <summary>Actividad y consumo</summary>
+                    {s.events.map((e) => (
+                      <p key={e.revision}>
+                        {e.step} · {e.model} ·{" "}
+                        {e.valid ? "Completado" : "Interrumpido"}
+                      </p>
+                    ))}
+                    {project.metrics.map((m, i) => (
+                      <p key={i}>
+                        {m.model} · {m.latencyMs} ms ·{" "}
+                        {m.usage
+                          ? m.usage.inputTokens +
+                            m.usage.outputTokens +
+                            " tokens"
+                          : "Consumo desconocido"}
+                      </p>
+                    ))}
+                  </details>
+                )}
+              </>
+            )}
+
+            {!project && !!sessions.data?.length && (
+              <section className="recent">
+                <h2>Continuar un proyecto</h2>
+                {sessions.data
+                  .filter((p) => !p.archivedAt)
+                  .slice(0, 3)
+                  .map((p) => (
+                    <button
+                      key={p.id}
+                      disabled={!!busy}
+                      className="session-row"
+                      onClick={() => open(p)}
+                    >
+                      <span>{p.title}</span>
+                      <small>
+                        {p.experimentKind === "synthetic" ? "Prueba · " : ""}
+                        {p.approvedSnapshotId ? "Aprobado" : "Guardado"}
+                      </small>
+                      <ArrowRight size={17} />
+                    </button>
+                  ))}
+              </section>
+            )}
+          </section>
+        )}
+      </main>
+    </>
+  );
+
+  function renderAnswer() {
+    return (
+      <form
+        className="answer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run("answer", response);
+        }}
+      >
+        <label htmlFor="reply">
+          Escribe tu respuesta{choice ? " (opcional)" : ""}
+        </label>
+        <textarea
+          id="reply"
+          rows={2}
+          maxLength={6000}
+          disabled={locked}
+          placeholder="Puedes añadir matices o proponer algo distinto…"
+          value={answer}
+          onChange={(e) => {
+            setAnswer(e.target.value);
+            remember(draftKey, e.target.value);
+          }}
+        />
+        <div className="actions">
+          <button className="primary" disabled={!available || !response}>
+            Enviar <Send size={17} />
+          </button>
+          {choice && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                choose("");
+                document.getElementById("reply")?.focus();
+                remember("choice." + project?.id + "." + s?.revision, "");
+              }}
+            >
+              Quitar selección
+            </button>
+          )}
+          {q && (
+            <>
+              <button
+                className="secondary"
+                type="button"
+                disabled={!available}
+                onClick={() => run("delegate")}
+              >
+                Decide tú
+              </button>
+              <button
+                className="text-button"
+                type="button"
+                disabled={!available}
+                onClick={() => run("finish")}
+              >
+                Delegar el resto y revisar
+              </button>
+            </>
+          )}
+        </div>
+      </form>
+    );
+  }
 }

@@ -16,7 +16,7 @@ export const MAX_OUTPUT_TOKENS = 2200;
 export type ProviderName = GenerationMetrics["provider"];
 export type AiMessage = { role: "system" | "user"; content: string };
 export type GenerationRequest = {
-  stage: AiStage;
+  stage: AiStage | "interview" | "blueprint" | "implementation" | "review";
   messages: AiMessage[];
   schema: Record<string, unknown>;
   maxTokens: number;

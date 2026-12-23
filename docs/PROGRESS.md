@@ -1,6 +1,12 @@
 # Registro de progreso
 
-El plan vigente es PLAN.md (revisión local del 22-12-2026). El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.
+## Estudio conversacional · 23 de diciembre de 2026
+
+El flujo principal utiliza el proveedor seleccionado desde la primera pregunta. La migración 0006 guarda el estudio en SQLite y respeta los proyectos existentes. Se han verificado reintentos, delegación, rectificaciones, revisión semántica y entrega privada. El [plan](../PLAN.md) y las [pruebas](../TESTING.md) recogen las limitaciones. Para retomar, completar la prueba de uso y la comparación independiente del hito 6. La fase de investigación sigue aplazada.
+
+## Historial del prototipo
+
+El plan anterior corresponde a la revisión local del 22-12-2026. El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.
 
 | Hito | Estado | Evidencia y pendientes |
 |---|---|---|

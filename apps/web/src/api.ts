@@ -1,4 +1,8 @@
 export const errorMessages: Record<string, string> = {
+  sensitive_content:
+    "El paquete parece contener credenciales. Revisa y corrige el contenido antes de continuar.",
+  session_busy:
+    "Hay una respuesta en curso. Vuelve a abrir el proyecto para consultar su estado.",
   authorization_required: "Comprueba la clave y la autorización del proveedor.",
   invalid_configuration:
     "Revisa la URL y el nombre del modelo. Es posible que el modelo ya no esté disponible.",

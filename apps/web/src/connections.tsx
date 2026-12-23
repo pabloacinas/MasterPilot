@@ -609,10 +609,12 @@ export function Connections() {
 }
 
 export function GithubPublish({
-  files,
+  sessionId,
+  snapshot,
   onSettings,
 }: {
-  files: Record<string, string>;
+  sessionId: string;
+  snapshot: string;
   onSettings: () => void;
 }) {
   const github = useQuery(githubQuery);
@@ -628,7 +630,14 @@ export function GithubPublish({
       api<{ status: string; url: string | null; error: string | null }>(
         "/github/export",
         "POST",
-        { requestId, name, confirmedPrivate: true, files },
+        {
+          requestId,
+          name,
+          confirmedPrivate: true,
+          sessionId,
+          snapshot,
+          login: github.data?.login,
+        },
       ),
     onSuccess: setResult,
   });
@@ -676,7 +685,8 @@ export function GithubPublish({
               <input
                 id="repo-name"
                 placeholder="mi-proyecto"
-                pattern="[A-Za-z0-9][A-Za-z0-9._-]*"
+                pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+                disabled={mutation.isPending}
                 maxLength={80}
                 required
                 value={name}

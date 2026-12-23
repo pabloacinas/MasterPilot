@@ -15,8 +15,12 @@ Abre http://127.0.0.1:5173. La API local responde en http://127.0.0.1:8787/api/h
 
 1. Abre Ajustes, elige el tipo de proveedor, URL base, modelo y facturación, e introduce tu propia clave. Gemini y Anthropic tienen adaptadores nativos; OpenAI, ApiMart, OpenRouter y otros servicios compatibles usan el adaptador OpenAI.
 2. Guarda y selecciona el perfil. Puedes consultar modelos o probar una conexion. Las operaciones de credito requieren confirmacion.
-3. En GitHub, vincula una sesión local de gh CLI o introduce un token personal autorizado para crear y escribir repositorios privados. La aplicacion verifica la identidad antes de mostrar la conexion.
-4. Abre Asistente de IA, escribe idea y contexto, resuelve preguntas y contradicciones, y genera el plan provisional. Cuando el plan cumpla los controles, puedes aprobar y descargar el paquete, copiar el prompt o crear el repositorio privado.
+3. Vuelve a la conversación y cuenta tu idea y a quién va dirigida. Elige una propuesta, añade matices o responde con tus palabras. Puedes delegar una pregunta o el resto del encargo.
+4. Abre el resumen, corrige lo necesario y pulsa **Preparar y revisar el encargo**. Si se interrumpe el servicio, usa **Retomar proyecto**. Una corrección invalida la aprobación anterior.
+5. Examina los archivos y aprueba la versión revisada. Puedes descargar el ZIP o copiar el encargo completo. Para crear un repositorio privado, conecta GitHub desde Ajustes mediante gh CLI o un token autorizado, comprueba la cuenta y el nombre y confirma la publicación por separado.
+6. Abre el repositorio o el ZIP descomprimido en tu agente y copia la instrucción inicial. Si el agente carece de acceso a los archivos, utiliza el encargo completo.
+
+La aplicación funciona localmente. El proveedor elegido recibe el contenido necesario del proyecto. Evita introducir secretos en la conversación. La entrevista y la revisión requieren un modelo disponible.
 
 Los proyectos, métricas y credenciales se guardan en la carpeta .masterpilot-local de tu perfil de usuario. SQLite y el fichero de clave del cifrado permanecen fuera del repositorio. La variable MASTERPILOT_DATA_DIR permite usar otro directorio de datos. Para una copia completa, conserva la base de datos y la clave en un lugar privado; nunca los subas a GitHub.
 

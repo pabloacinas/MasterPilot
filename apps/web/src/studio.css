@@ -1,0 +1,274 @@
+.mast {
+  background: var(--shell);
+  color: white;
+}
+.mast nav,
+.back {
+  max-width: 1120px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  padding: 12px 24px;
+  gap: 12px;
+}
+.mast button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.mast button:hover,
+.mast button:focus-visible {
+  background: var(--rail-active);
+  outline-color: var(--rail-accent);
+}
+.mast .brand {
+  margin-right: auto;
+  letter-spacing: -0.03em;
+}
+.studio {
+  max-width: 804px;
+  padding: clamp(32px, 7vh, 84px) 24px 80px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.studio h1 {
+  font-size: clamp(30px, 4vw, 40px);
+  text-wrap: balance;
+  margin-bottom: 20px;
+}
+.studio h3 {
+  margin-top: 20px;
+}
+.studio p {
+  margin-block: 12px;
+  max-width: 70ch;
+  white-space: pre-line;
+}
+.lead {
+  font-size: 18px;
+  color: var(--muted);
+}
+.composer,
+.sketch {
+  background: var(--paper);
+  border: 1px solid var(--control-line);
+  padding: 16px;
+  border-radius: 8px;
+  margin-top: 28px;
+}
+.composer textarea {
+  border: 0;
+  min-height: 140px;
+  padding: 6px;
+  font-size: 18px;
+}
+.composer select {
+  font: inherit;
+  background: var(--paper);
+  color: var(--muted);
+  border: 0;
+  min-height: 44px;
+}
+.studio textarea {
+  display: block;
+  width: 100%;
+  font-family: inherit;
+  resize: vertical;
+  caret-color: var(--primary);
+}
+.studio summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0;
+  color: var(--primary);
+  font-weight: 600;
+}
+.studio details {
+  margin: 12px 0;
+}
+.studio details[open] {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.actions,
+.projectbar,
+.providerline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.projectbar,
+.providerline,
+.composer .actions {
+  justify-content: space-between;
+}
+.projectbar details {
+  flex: 1;
+  margin: 0;
+}
+.projectbar {
+  margin: 0 0 24px;
+}
+.providerline {
+  font-size: 14px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 8px;
+  gap: 4px;
+}
+.recent {
+  margin-top: 44px;
+}
+.recent h2 {
+  font-size: 20px;
+}
+.choices {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 12px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 400;
+}
+.choices label:hover,
+.choices label:has(:checked) {
+  background: var(--soft);
+}
+.choices input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+  margin: 3px 0;
+}
+.choices b {
+  font-size: 14px;
+  color: var(--primary);
+  margin-left: 6px;
+}
+.choices span span {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.choices span .why {
+  color: var(--primary-deep);
+}
+.answer {
+  margin: 22px 0;
+}
+.package {
+  padding-block: 20px;
+  border-block: 1px solid var(--line);
+}
+.package pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 50vh;
+  overflow: auto;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 16px;
+}
+.issue {
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.studio button,
+.studio input {
+  max-width: 100%;
+}
+.studio .session-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .mast nav {
+    padding: 10px 12px;
+    gap: 4px;
+  }
+  .mast button:not(.brand) {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  .mast .brand {
+    font-size: 20px;
+    padding: 0;
+  }
+  .studio {
+    padding-inline: 16px;
+  }
+  .choices label {
+    padding-inline: 4px;
+  }
+  .studio .actions {
+    gap: 8px;
+  }
+  .studio .repo-form .primary {
+    flex-shrink: 1;
+  }
+}
+
+.mast button[aria-current] {
+  background: var(--rail-active);
+}
+.studio .primary {
+  transition: none;
+}
+.studio .primary:disabled {
+  background: var(--line);
+  color: var(--ink);
+}
+.studio .providerline {
+  border-top: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.studio:has(.projectbar) {
+  padding-top: 16px;
+}
+.studio .projectbar {
+  margin-bottom: 14px;
+}
+.studio .answer textarea {
+  min-height: 72px;
+}
+@media (max-width: 600px) {
+  .studio .answer .actions button {
+    width: auto;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+  .studio .answer .actions {
+    gap: 6px;
+  }
+  .studio .choices label {
+    padding-block: 10px;
+  }
+  .studio .providerline {
+    font-size: 14px;
+  }
+  .studio .providerline span {
+    flex: 1;
+  }
+}

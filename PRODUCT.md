@@ -24,7 +24,7 @@ Descubrimiento, registro de decisiones, validación funcional, arquitectura, pla
 
 ## Operating Context
 
-El investigador configura su proveedor de IA y GitHub desde ajustes. Idea → chat y ficha editable → especificación y bocetos → aprobación → arquitectura y agentes → entregables → ejecución externa → observación y evaluación → dataset y aprendizaje.
+El estudio conversa con una persona sin conocimientos técnicos. Descubre su intención y propone decisiones creativas, concreta el alcance, resuelve la técnica, revisa la coherencia y entrega un proyecto preparado. La investigación y la selección de agentes quedan aplazadas.
 
 ## Capabilities and Constraints
 

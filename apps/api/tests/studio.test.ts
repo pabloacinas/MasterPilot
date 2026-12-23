@@ -1,0 +1,267 @@
+import { it, expect, afterEach } from "vitest";
+import { openDatabase } from "../src/db/local.ts";
+import {
+  createSession,
+  getSession,
+  duplicateSession,
+} from "../src/ai/session.ts";
+import { preview, readFiles, runStudio, signOff } from "../src/ai/studio.ts";
+import type { AiProvider } from "../src/ai/providers.ts";
+import { createApp } from "../src/index.ts";
+import { Vault } from "../src/vault.ts";
+import { randomBytes } from "node:crypto";
+import type { Command } from "@masterpilot/contracts";
+
+const setup = async (idea = "Reserva de mesas") => {
+  const database = openDatabase("", true);
+  afterEachCleanup.push(database.close);
+  const db = database.db;
+  const owner = "local-researcher";
+  const session = await createSession(db, owner, {
+    idea,
+    locale: "es",
+    context: "private-note",
+  });
+  const id = session.id;
+  const provider: AiProvider = {
+    name: "mock",
+    model: "sim",
+    generate: async (request) => {
+      const data = JSON.parse(request.messages[1].content);
+      const replies = {
+        interview: {
+          summary: "Reserva",
+          goal: "Evitar duplicados",
+          audience: "Clientes",
+          constraints: [],
+          excluded: ["Pagos"],
+          example: "Reservar a las ocho",
+          decisions: [],
+          sketch: [],
+          question: data.corrections.length
+            ? null
+            : {
+                prompt: "¿Se admite lista de espera?",
+                options: [
+                  { label: "Sí", effect: "Avisar" },
+                  { label: "No", effect: "Rechazar" },
+                ],
+                recommended: 0,
+                reason: "Cubrir bajas",
+              },
+        },
+        blueprint: {
+          requirements: [
+            {
+              id: "R-01",
+              mandatory: true,
+              description: "Una reserva por mesa y hora",
+              source: "cliente",
+              component: "Agenda",
+              scenario:
+                "Al pedir la misma hora dos veces se rechaza la segunda reserva.",
+            },
+          ],
+          architecture: [
+            { component: "Agenda", rationale: "Evitar reservas dobles" },
+          ],
+          design: "Agenda horaria",
+          setup: "npm start",
+          security: "Local",
+          database: "UNIQUE(mesa,hora)",
+          api: null,
+        },
+        implementation: {
+          tasks: [
+            {
+              id: "T-01",
+              description: "Crear índice único",
+              requirementIds: ["R-01"],
+              dependsOn: [],
+            },
+          ],
+          tests: [
+            {
+              id: "P-01",
+              requirementId: "R-01",
+              criterion: "Dos intentos simultáneos producen una reserva",
+            },
+          ],
+          milestones: [
+            {
+              outcome: "Reserva",
+              demo: "Intentar reservar dos veces",
+              taskIds: ["T-01"],
+            },
+          ],
+          instructions: "Ejecutar pruebas de concurrencia",
+        },
+        review: { assessment: "Revisado", findings: [] },
+      };
+      return {
+        output: replies[request.stage as keyof typeof replies],
+        usage: null,
+      };
+    },
+  };
+  const turn = (
+    revision: number,
+    action: Command["action"],
+    answer = "",
+    p = provider,
+  ) =>
+    runStudio(
+      db,
+      owner,
+      id,
+      {
+        revision,
+        action,
+        answer,
+        providerId: crypto.randomUUID(),
+        allowCredits: false,
+      },
+      p,
+    );
+  return { db, owner, id, turn, provider };
+};
+const afterEachCleanup: (() => void)[] = [];
+afterEach(() => afterEachCleanup.splice(0).forEach((close) => close()));
+it("requires a reviewed revision and invalidates previous files on correction", async () => {
+  const { turn, db, id, owner } = await setup();
+  await turn(0, "start");
+  await expect(turn(0, "delegate")).rejects.toThrow("session_changed");
+  await expect(turn(1, "prepare")).rejects.toThrow();
+  await turn(1, "delegate");
+  await turn(2, "prepare");
+  await turn(3, "continue");
+  await expect(signOff(db, owner, id, 4)).rejects.toThrow();
+  const reviewed = await turn(4, "continue");
+  const files = preview(reviewed, 5);
+  expect(files["PROMPT.md"]).toContain("UNIQUE(mesa,hora)");
+  expect(JSON.stringify(files)).not.toContain("private-note");
+  const snapshot = (await signOff(db, owner, id, 5)).approvedSnapshotId!;
+  expect(readFiles(db, owner, id, snapshot)).toEqual(files);
+  const copy = await duplicateSession(db, owner, id);
+  expect(copy.studio?.brief).toEqual(reviewed.studio?.brief);
+  expect(copy.approvedSnapshotId).toBeNull();
+  expect(() => readFiles(db, owner, copy.id, snapshot)).toThrow();
+  await turn(5, "answer", "Admitir lista de espera");
+  expect(() => readFiles(db, owner, id, snapshot)).toThrow();
+  await expect(signOff(db, owner, id, 5)).rejects.toThrow();
+});
+it("blocks semantic defects, retries interrupted stages and rejects browser-supplied files", async () => {
+  const { turn, db, id, owner, provider } = await setup();
+  const invalid = {
+    ...provider,
+    generate: async () => ({ output: {}, usage: null }),
+  };
+  expect((await turn(0, "start", "", invalid)).lastError).toBe(
+    "invalid_response",
+  );
+  await turn(1, "continue");
+  await turn(2, "finish");
+  await turn(3, "prepare");
+  await turn(4, "continue");
+  const finding = {
+    severity: "blocker",
+    location: "SPEC",
+    impact: "overbooking",
+    fix: "clarify",
+    evidence: "conflict",
+  };
+  const bad = {
+    ...provider,
+    generate: async () => ({
+      output: { assessment: "conflict", findings: [finding] },
+      usage: null,
+    }),
+  };
+  await turn(5, "continue", "", bad);
+  await expect(signOff(db, owner, id, 6)).rejects.toThrow();
+  await turn(6, "repair");
+  expect((await getSession(db, id, owner)).studio?.pending).toBe(
+    "implementation",
+  );
+  const app = createApp(db, new Vault(randomBytes(32)));
+  const response = await app.request("http://localhost/api/github/export", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId: id,
+      snapshot: crypto.randomUUID(),
+      login: "test",
+      requestId: crypto.randomUUID(),
+      name: "demo",
+      confirmedPrivate: true,
+      files: { "AGENTS.md": "fake" },
+    }),
+  });
+  expect(response.status).toBe(400);
+  expect((await response.json()).error.code).toBe("invalid_input");
+});
+
+it("rejects a generic plan even when the reviewer overlooks gameplay", async () => {
+  const { turn, db, id, owner } = await setup(
+    "Supervivencia contra zombis por oleadas",
+  );
+  await turn(0, "start");
+  await turn(1, "finish");
+  await turn(2, "prepare");
+  await turn(3, "continue");
+  const result = await turn(4, "continue");
+  expect(
+    result.studio?.review?.findings.filter((f) => f.severity === "blocker"),
+  ).toHaveLength(3);
+  await expect(signOff(db, owner, id, 5)).rejects.toThrow();
+});
+it("preserves delegation after a failed interview request", async () => {
+  const { turn, provider } = await setup();
+  const brief = (await turn(0, "start")).studio!.brief!;
+  const repeat = {
+    ...provider,
+    generate: async () => ({
+      output: {
+        ...brief,
+        question: { ...brief.question, prompt: "¿Se admiten grupos?" },
+      },
+      usage: null,
+    }),
+  };
+  expect((await turn(1, "finish", "", repeat)).lastError).toBe(
+    "invalid_response",
+  );
+  expect((await turn(2, "continue", "", repeat)).lastError).toBe(
+    "invalid_response",
+  );
+  const final = await turn(3, "continue");
+  expect(final.studio?.turns).toHaveLength(1);
+  expect(final.studio?.events.at(-1)?.result).toEqual(final.studio?.brief);
+});
+
+it("keeps unchanged work on a wording edit but still requires a new review", async () => {
+  const { turn, provider, db, owner, id } = await setup();
+  await turn(0, "start");
+  const answer = await turn(1, "answer", "Mi prioridad es evitar esperas.");
+  expect(answer.studio?.brief?.goal).toContain("evitar esperas");
+  await turn(2, "prepare");
+  await turn(3, "continue");
+  const prior = await turn(4, "continue");
+  const edit = {
+    ...provider,
+    generate: async () => ({
+      output: {
+        ...prior.studio!.brief,
+        summary: "Reserva de mesa",
+        updateFrom: "review",
+      },
+      usage: null,
+    }),
+  };
+  const next = await turn(5, "answer", "Corrige el título", edit);
+  expect(next.studio?.implementation).toEqual(prior.studio?.implementation);
+  expect(next.studio?.review).toBeUndefined();
+  await expect(signOff(db, owner, id, 6)).rejects.toThrow();
+  const reviewed = await turn(6, "prepare");
+  expect(reviewed.studio?.review).toBeDefined();
+});

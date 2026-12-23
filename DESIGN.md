@@ -135,6 +135,12 @@ Radio 6px para controles (facilita identificar superficies interactivas), 8px ú
 
 Este documento describe los tokens de la interfaz de referencia local, conservada durante Sprint 0. El espacio experimental local incorpora preferencias y tema oscuro; el chat adaptativo se ampliará en los sprints correspondientes. Tailwind se integra con sus capas de tema y utilidades sin aplicar un reset al prototipo existente.
 
+## Estudio conversacional · Fase 1
+
+Modo Operate. Conservar Rethink Sans y los tokens del producto. Cabecera compacta azul tinta con acceso a proyectos y ajustes, hoja central de lectura de 760 px y una pregunta visible por turno. El campo de idea es el punto de entrada. Las opciones se leen como líneas de una conversación con controles de selección, recomendación en verde y consecuencias visibles. El resumen editable y el historial se despliegan dentro del mismo proyecto. Los bocetos son secuencias de pantallas de ejemplo controladas. La entrega destaca el enlace al repositorio y la instrucción inicial. En móvil se apilan las acciones y se mantienen etiquetas y foco visibles.
+
+Referencias funcionales de [Linear](https://linear.app/docs/projects) para la relación entre resumen, documentos e hitos y [Typeform](https://www.typeform.com/) para concentrar la atención en una pregunta.
+
 ## Conexiones y asistente experimental local
 
 Dentro del mundo visual existente, las conexiones son una superficie de operación. La selección de proveedor y el estado de GitHub se muestran como filas legibles y formularios claros junto a acciones de edición y prueba. Se distinguen las claves introducidas de la información pública del perfil; los secretos se solicitan en campos de contraseña y nunca se muestran una vez guardados. La autorización de créditos aparece junto a la acción que puede consumirlos. La interfaz de IA muestra el estado, preguntas, conflictos, borrador de requisitos, plan provisional y métricas cuando se conocen. Los flujos de trabajo siguen siendo de una sola columna en móvil, con navegación compacta de IA y ajustes. Las referencias funcionales son las páginas de claves de Google AI Studio, OpenRouter y los ajustes de credenciales de GitHub; se adapta su claridad de estados a la identidad propia de MasterPilot.

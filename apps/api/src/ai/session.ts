@@ -17,6 +17,7 @@ import { buildRequest, ProviderError, type AiProvider } from "./providers.ts";
 import { z } from "zod";
 
 export type Session = {
+  studio: import("@masterpilot/contracts").Studio | null;
   id: string;
   title: string;
   experimentKind: "project" | "synthetic";
@@ -41,6 +42,7 @@ const statusSchema = z.enum(["ready", "running", "paused", "complete"]);
 function decode(row: typeof aiSessions.$inferSelect): Session {
   return {
     id: row.id,
+    studio: row.studioJson ? JSON.parse(row.studioJson) : null,
     title: row.title ?? row.idea.slice(0, 80),
     experimentKind: z.enum(["project", "synthetic"]).parse(row.experimentKind),
     archivedAt: row.archivedAt,
@@ -394,6 +396,18 @@ export async function duplicateSession(
     current.idea,
     current.experimentKind,
   );
+  db.update(aiSessions)
+    .set({
+      studioJson: current.studio ? JSON.stringify(current.studio) : null,
+      discoveryJson: current.discovery
+        ? JSON.stringify(current.discovery)
+        : null,
+      clarificationsJson: JSON.stringify(current.clarifications),
+      status: current.studio?.review ? "complete" : "ready",
+      metricsJson: JSON.stringify(current.metrics),
+    })
+    .where(eq(aiSessions.id, next.id))
+    .run();
   return renameSession(
     db,
     ownerId,

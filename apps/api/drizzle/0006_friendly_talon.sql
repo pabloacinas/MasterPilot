@@ -1,0 +1,1 @@
+ALTER TABLE `ai_sessions` ADD `studio_json` text;
