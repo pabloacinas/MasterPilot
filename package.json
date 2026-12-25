@@ -11,7 +11,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently -k -n api,web \"npm run dev:api\" \"npm run dev:web\"",
+    "dev": "concurrently -k -n api,web \"npm run dev:api\" \"node scripts/wait-for-local-api.mjs && npm run dev:web\"",
     "dev:web": "npm run dev -w @masterpilot/web",
     "dev:api": "npm run dev -w @masterpilot/api",
     "build": "npm run build -w @masterpilot/contracts && npm run build -w @masterpilot/domain && npm run build -w @masterpilot/web && npm run build -w @masterpilot/api",

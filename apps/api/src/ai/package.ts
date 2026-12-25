@@ -1,10 +1,24 @@
 import { type Candidate, validateStructuredPlan } from "@masterpilot/contracts";
 
-export function validateCandidate({
-  blueprint: b,
-  implementation: p,
-  brief,
-}: Candidate) {
+export function validateTaskCoverage(
+  blueprint: Candidate["blueprint"],
+  tasks: Candidate["implementation"]["tasks"],
+) {
+  for (const requirement of blueprint.requirements) {
+    if (!tasks.some((task) => task.requirementIds.includes(requirement.id)))
+      throw Error("Missing task for " + requirement.id);
+  }
+}
+
+export function validateImplementationCoverage(
+  b: Candidate["blueprint"],
+  p: Pick<Candidate["implementation"], "tasks" | "tests">,
+) {
+  validateTaskCoverage(b, p.tasks);
+  for (const r of b.requirements) {
+    if (!p.tests.some((t) => t.requirementId === r.id))
+      throw Error("Missing acceptance test for " + r.id);
+  }
   const discovery = {
     requirements: b.requirements,
     questions: [],
@@ -16,21 +30,6 @@ export function validateCandidate({
     architecture: b.architecture,
     unresolved: [],
   });
-  const ordered = p.milestones.flatMap((m) => m.taskIds);
-  const taskIds = new Set(p.tasks.map((t) => t.id));
-  if (
-    brief.question ||
-    ordered.some((id) => !taskIds.has(id)) ||
-    p.tasks.some((t) => !ordered.includes(t.id))
-  )
-    throw Error("invalid_response");
-  for (const r of b.requirements) {
-    if (
-      !p.tasks.some((t) => t.requirementIds.includes(r.id)) ||
-      !p.tests.some((t) => t.requirementId === r.id)
-    )
-      throw Error("invalid_response");
-  }
   if (
     p.tests.some((t) =>
       b.requirements.some(
@@ -41,7 +40,25 @@ export function validateCandidate({
       JSON.stringify(p),
     )
   )
-    throw Error("invalid_response");
+    throw Error("Generic task or circular acceptance test");
+}
+
+export function validateCandidate({
+  blueprint,
+  implementation,
+  brief,
+}: Candidate) {
+  validateImplementationCoverage(blueprint, implementation);
+  const ordered = implementation.milestones.flatMap((m) => m.taskIds);
+  const taskIds = new Set(implementation.tasks.map((t) => t.id));
+  if (
+    brief.question ||
+    ordered.some((id) => !taskIds.has(id)) ||
+    implementation.tasks.some((t) => !ordered.includes(t.id))
+  )
+    throw Error(
+      "Milestones must reference every planned task and only planned tasks",
+    );
 }
 export function packageFiles(candidate: Candidate, locale: string, id: string) {
   validateCandidate(candidate);

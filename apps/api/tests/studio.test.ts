@@ -320,6 +320,7 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
   expect(saved.studio?.turns).toEqual(interviewed.studio?.turns);
   const generatedFields: string[][] = [];
   let interrupted = false;
+  let invalidHandoff = true;
   const recoveredProvider = configurableProvider(
     config,
     "fake-key",
@@ -356,6 +357,12 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
       const portion = Object.fromEntries(
         keys.map((key) => [key, fixture[key]]),
       );
+      if (keys.includes("milestones") && invalidHandoff) {
+        invalidHandoff = false;
+        portion.milestones = [
+          { outcome: "Reserva", demo: "Demostración", taskIds: ["T-99"] },
+        ];
+      }
       return Response.json({
         stop_reason: "end_turn",
         content: [
@@ -378,9 +385,17 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
   expect(cut.studio?.planningDraft).toEqual(firstSection.studio?.planningDraft);
 
   let resumed = await getSession(db, id, owner);
-  for (let revision = 5; revision <= 10; revision++) {
+  for (let revision = 5; revision <= 11; revision++) {
     resumed = await turn(revision, "continue", "", recoveredProvider);
-    expect(resumed.lastError).toBeNull();
+    if (revision === 9) {
+      expect(resumed.lastError).toBe("invalid_response");
+      expect(resumed.studio?.planningDraft?.next).toBe(2);
+      expect(resumed.studio?.events.at(-1)?.failure?.validationIssue).toContain(
+        "Milestones",
+      );
+    } else {
+      expect(resumed.lastError).toBeNull();
+    }
   }
   expect(generatedFields).toEqual([
     ["architecture", "setup", "security"],
@@ -390,6 +405,7 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     ["tasks"],
     ["tests"],
     ["milestones", "instructions"],
+    ["milestones", "instructions"],
     ["assessment", "findings"],
   ]);
   expect(resumed.metrics.at(-1)?.usage?.outputTokens).toBe(9000);
@@ -397,7 +413,7 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
   expect(resumed.studio?.planningDraft).toBeUndefined();
   expect(resumed.studio?.brief).toEqual(interviewed.studio?.brief);
   expect(resumed.studio?.turns).toEqual(interviewed.studio?.turns);
-  const approved = await signOff(db, owner, id, 11);
+  const approved = await signOff(db, owner, id, 12);
   expect(
     readFiles(db, owner, id, approved.approvedSnapshotId!)["TESTING.md"],
   ).toContain("Dos intentos simultáneos producen una reserva");

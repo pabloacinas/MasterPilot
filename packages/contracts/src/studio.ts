@@ -127,6 +127,8 @@ export function usesSectionedPlanning(profile: {
 
 export type GenerationFailure = {
   code: string;
+  schemaIssues?: { path: string; code: string }[];
+  validationIssue?: string;
   httpStatus?: number;
   finishReason?: "length" | "stop" | "content_filter" | "tool_calls" | "other";
   outputLimit?: number;

@@ -17,7 +17,12 @@ import {
   instructionsVersion,
   sectionSchemas,
 } from "./consultant.ts";
-import { packageFiles, validateCandidate } from "./package.ts";
+import {
+  packageFiles,
+  validateCandidate,
+  validateImplementationCoverage,
+  validateTaskCoverage,
+} from "./package.ts";
 
 function candidate(s: Studio): Candidate {
   if (!s.brief || !s.blueprint || !s.implementation)
@@ -172,14 +177,25 @@ export async function runStudio(
         ...draft?.fields,
         ...sectionSchemas[section].parse(output),
       };
+      if (section === "tasks" && s.blueprint)
+        validateTaskCoverage(
+          s.blueprint,
+          sectionSchemas.tasks.parse(fields).tasks,
+        );
+      if (section === "tests" && s.blueprint) {
+        const tasks = sectionSchemas.tasks.parse(fields).tasks;
+        const tests = sectionSchemas.tests.parse(fields).tests;
+        validateImplementationCoverage(s.blueprint, { tasks, tests });
+      }
       const next = (draft?.next ?? 0) + 1;
       if (next < sections.length) {
         s.planningDraft = { step, next, fields };
       } else {
         output = fields;
-        delete s.planningDraft;
       }
     }
+    const waitingForSections =
+      section && sections && (draft?.next ?? 0) + 1 < sections.length;
     switch (step) {
       case "interview": {
         const brief = steps.interview.parse(output);
@@ -235,7 +251,7 @@ export async function runStudio(
         break;
       }
       case "blueprint":
-        if (section && s.planningDraft) break;
+        if (waitingForSections) break;
         const spec = steps.blueprint.parse(output);
         if (
           new Set(spec.requirements.map((r) => r.id)).size !==
@@ -256,10 +272,11 @@ export async function runStudio(
             throw Error("invalid_response");
         }
         s.blueprint = spec;
+        delete s.planningDraft;
         s.pending = "implementation";
         break;
       case "implementation": {
-        if (section && s.planningDraft) break;
+        if (waitingForSections) break;
         const plan = steps.implementation.parse(output);
         validateCandidate({
           brief: s.brief!,
@@ -267,6 +284,7 @@ export async function runStudio(
           implementation: plan,
         });
         s.implementation = plan;
+        delete s.planningDraft;
         s.pending = "review";
         delete s.feedback;
         break;
@@ -317,6 +335,22 @@ export async function runStudio(
       }
     }
   } catch (e) {
+    const validationIssue =
+      e instanceof Error &&
+      /^(Missing (task|acceptance test) for R-\d+|Invalid (task|acceptance test) reference|Duplicate identifiers|Circular task dependency|Missing required coverage|Generic task or circular acceptance test|Milestones must reference every planned task and only planned tasks)$/.test(
+        e.message,
+      )
+        ? e.message
+        : undefined;
+    if (
+      section === "tests" &&
+      validationIssue &&
+      /^(Missing task|Invalid task|Circular task|Missing required coverage)/.test(
+        validationIssue,
+      )
+    ) {
+      delete s.planningDraft;
+    }
     error =
       e instanceof ProviderError
         ? e.code
@@ -327,7 +361,16 @@ export async function runStudio(
             : "invalid_response";
     failure = {
       code: error,
+      validationIssue,
       ...(e instanceof ProviderError ? e.diagnostic : {}),
+      ...(e instanceof ZodError
+        ? {
+            schemaIssues: e.issues.slice(0, 12).map((issue) => ({
+              path: issue.path.join("."),
+              code: issue.code,
+            })),
+          }
+        : {}),
     };
   }
   s.events.push({

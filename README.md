@@ -9,7 +9,7 @@ Requisitos: Node.js 24+, npm. Python 3.11 se utiliza para investigacion.
     npm ci
     npm run dev
 
-Abre http://127.0.0.1:5173. La API local responde en http://127.0.0.1:8787/api/health. SQLite aplica las migraciones al arrancar. Para ejecutar cada proceso por separado usa npm run dev:web o npm run dev:api.
+Abre http://127.0.0.1:5173 cuando Vite muestre la dirección. El arranque conjunto espera a que la API termine las migraciones de SQLite y responda en http://127.0.0.1:8787/api/health. Para ejecutar cada proceso por separado usa npm run dev:api primero y npm run dev:web después.
 
 ## Conexiones y flujo experimental
 

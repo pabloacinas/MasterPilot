@@ -72,7 +72,7 @@ const sectionInstructions: Record<PlanningSection, string> = {
   design:
     "Specify controls, interaction states and accessibility or equivalent CLI/API behavior. Describe persistence and service contracts when applicable, using null otherwise.",
   tasks:
-    "Plan the implementation of every requirement in the blueprint. Use concrete outcomes, unique task IDs and acyclic dependencies.",
+    "Cover every blueprint requirement ID in at least one task, including optional requirements. Before responding, check that the union of requirementIds matches all requirement IDs. Use unique T-01 style task IDs and only depend on tasks defined earlier in the response. Keep each description under 1000 characters.",
   tests:
     "Cover every requirement with concrete, independent acceptance tests. Include failure and boundary cases, and explicit wave progression, defeat and restart for survival games.",
   handoff:
@@ -123,6 +123,10 @@ export function consultantRequest(
     .find((event) => event.step === step);
   const retryAfterTruncation =
     lastAttempt?.failure?.code === "provider_output_truncated";
+  const schemaIssues =
+    lastAttempt?.section === section
+      ? lastAttempt?.failure?.schemaIssues
+      : undefined;
   return {
     stage: step,
     idea: session.idea,
@@ -144,6 +148,18 @@ export function consultantRequest(
             ? [
                 "The previous output exceeded the provider response budget. Start with the JSON immediately. Do not restate the request, write commentary or duplicate the same detail across fields. Prefer a complete compact JSON object over long prose.",
                 compactRetry[step],
+              ]
+            : []),
+          ...(schemaIssues?.length
+            ? [
+                "The previous reply failed validation at these paths. Correct them and check all fields against the schema: " +
+                  JSON.stringify(schemaIssues),
+              ]
+            : []),
+          ...(lastAttempt?.failure?.validationIssue
+            ? [
+                "The previous plan failed this validation. Correct it in the current section: " +
+                  lastAttempt.failure.validationIssue,
               ]
             : []),
           "Output language " +
