@@ -14,6 +14,8 @@ El flujo de estudio omite el parámetro de límite de salida al llamar a Opus 5.
 
 La traza del proyecto de prueba mostró un corte de ApiMart a 8 192 tokens sin límite enviado por MasterPilot. Al retomar una operación que terminó por truncamiento, el estudio solicita una respuesta más compacta para el mismo esquema, con todos los requisitos obligatorios. La simulación comprueba este cambio y la conservación de la entrevista. No se repitió la llamada real.
 
+Un segundo intento volvió a cortarse a 8 192 tokens con la instrucción de brevedad. Para Opus 5.6 en ApiMart, la especificación y la implementación se generan en tres secciones cada una. Se guarda cada resultado validado antes de solicitar el siguiente. La revisión recibe el encargo ensamblado y sigue siendo obligatoria para aprobar. Una prueba simula el truncamiento de una sección intermedia, comprueba la reanudación desde esa sección y aprueba el paquete completo.
+
 ## Historial del prototipo
 
 El plan anterior corresponde a la revisión local del 22-12-2026. El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.

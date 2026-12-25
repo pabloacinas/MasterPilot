@@ -312,7 +312,11 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
       });
     },
   );
-  const paused = await turn(2, "prepare", "", apimart);
+  // Recreate a session paused by the previous single-response planner.
+  const paused = await turn(2, "prepare", "", {
+    ...apimart,
+    sectionedPlanning: false,
+  });
   expect(paused.lastError).toBe("provider_output_truncated");
   const saved = await getSession(db, id, owner);
   expect(saved.studio?.pending).toBe("blueprint");
@@ -322,6 +326,8 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     usage: { inputTokens: 300, outputTokens: 12000 },
   });
   expect(saved.studio?.turns).toEqual(interviewed.studio?.turns);
+  const generatedFields: string[][] = [];
+  let interrupted = false;
   const recoveredProvider = configurableProvider(
     config,
     "fake-key",
@@ -329,27 +335,70 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     async (_url, init) => {
       const payload = JSON.parse(String(init?.body));
       expect(payload).not.toHaveProperty("max_tokens");
-      expect(payload.messages[0].content).toContain("previous output exceeded");
-      expect(payload.messages[0].content).toContain(
-        "Keep every distinct mandatory behavior",
-      );
+      const prompt = payload.messages[0].content;
+      const schema = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
+      const keys = Object.keys(schema.properties);
+      generatedFields.push(keys);
+      if (keys.includes("requirements") && !interrupted) {
+        interrupted = true;
+        return Response.json({
+          choices: [{ finish_reason: "length", message: { content: "" } }],
+          usage: { prompt_tokens: 300, completion_tokens: 8192 },
+        });
+      }
+      const stage = keys.includes("assessment")
+        ? "review"
+        : keys.some((key) =>
+              ["architecture", "requirements", "design"].includes(key),
+            )
+          ? "blueprint"
+          : "implementation";
       const result = await provider.generate({
-        stage: "blueprint",
+        stage,
         messages: payload.messages,
       } as Parameters<AiProvider["generate"]>[0]);
+      const fixture = result.output as Record<string, unknown>;
+      const portion = Object.fromEntries(
+        keys.map((key) => [key, fixture[key]]),
+      );
       return Response.json({
         choices: [
           {
             finish_reason: "stop",
-            message: { content: JSON.stringify(result.output) },
+            message: { content: JSON.stringify(portion) },
           },
         ],
       });
     },
   );
-  const resumed = await turn(3, "continue", "", recoveredProvider);
-  expect(resumed.lastError).toBeNull();
-  expect(resumed.studio?.pending).toBe("implementation");
+  const firstSection = await turn(3, "continue", "", recoveredProvider);
+  expect(firstSection.studio?.planningDraft?.next).toBe(1);
+  expect(firstSection.studio?.blueprint).toBeUndefined();
+  const cut = await turn(4, "continue", "", recoveredProvider);
+  expect(cut.lastError).toBe("provider_output_truncated");
+  expect(cut.studio?.planningDraft).toEqual(firstSection.studio?.planningDraft);
+
+  let resumed = await getSession(db, id, owner);
+  for (let revision = 5; revision <= 10; revision++) {
+    resumed = await turn(revision, "continue", "", recoveredProvider);
+    expect(resumed.lastError).toBeNull();
+  }
+  expect(generatedFields).toEqual([
+    ["architecture", "setup", "security"],
+    ["requirements"],
+    ["requirements"],
+    ["design", "database", "api"],
+    ["tasks"],
+    ["tests"],
+    ["milestones", "instructions"],
+    ["assessment", "findings"],
+  ]);
+  expect(resumed.studio?.pending).toBeUndefined();
+  expect(resumed.studio?.planningDraft).toBeUndefined();
   expect(resumed.studio?.brief).toEqual(interviewed.studio?.brief);
   expect(resumed.studio?.turns).toEqual(interviewed.studio?.turns);
+  const approved = await signOff(db, owner, id, 11);
+  expect(
+    readFiles(db, owner, id, approved.approvedSnapshotId!)["TESTING.md"],
+  ).toContain("Dos intentos simultáneos producen una reserva");
 });

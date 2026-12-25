@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   aiIdeaSchema,
+  usesSectionedPlanning,
   discoverySchema,
   structuredPlanSchema,
   tokenUsageSchema,
@@ -33,6 +34,7 @@ export type ProviderResult = { output: unknown; usage: TokenUsage | null };
 export interface AiProvider {
   name: ProviderName;
   model: string;
+  sectionedPlanning?: boolean;
   generate(request: GenerationRequest): Promise<ProviderResult>;
 }
 
@@ -176,9 +178,11 @@ export function configurableProvider(
   if (!key || (config.billing === "credits" && !allowCredits))
     throw new ProviderError("authorization_required");
   const { kind, baseUrl, model } = config;
+  const sectionedPlanning = usesSectionedPlanning(config);
   return {
     name: kind,
     model,
+    sectionedPlanning,
     async generate(request) {
       if (kind === "gemini") {
         const raw = (await requestJson(
@@ -258,8 +262,7 @@ export function configurableProvider(
         };
       }
       const outputLimit =
-        model === "claude-opus-5-6" &&
-        new URL(baseUrl).hostname === "api.apimart.ai" &&
+        sectionedPlanning &&
         ["interview", "blueprint", "implementation", "review"].includes(
           request.stage,
         )

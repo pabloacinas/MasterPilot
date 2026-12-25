@@ -106,6 +106,25 @@ export type Candidate = {
   blueprint: z.infer<typeof blueprint>;
   implementation: z.infer<typeof implementation>;
 };
+export const planningSections = {
+  blueprint: ["architecture", "requirements", "design"],
+  implementation: ["tasks", "tests", "handoff"],
+} as const;
+export type PlanningStep = keyof typeof planningSections;
+export type PlanningSection = (typeof planningSections)[PlanningStep][number];
+
+export function usesSectionedPlanning(profile: {
+  kind: string;
+  baseUrl: string;
+  model: string;
+}) {
+  return (
+    profile.kind === "openai-compatible" &&
+    profile.baseUrl.startsWith("https://api.apimart.ai/") &&
+    profile.model === "claude-opus-5-6"
+  );
+}
+
 export type GenerationFailure = {
   code: string;
   httpStatus?: number;
@@ -130,6 +149,11 @@ export type Studio = {
   repairs: number;
   feedback?: string;
   pending?: Step;
+  planningDraft?: {
+    step: PlanningStep;
+    next: number;
+    fields: Record<string, unknown>;
+  };
   events: {
     revision: number;
     step: Step;
@@ -140,6 +164,7 @@ export type Studio = {
     valid: boolean;
     inputRevision?: number;
     failure?: GenerationFailure;
+    section?: PlanningSection;
     result?: z.infer<(typeof steps)[Step]>;
   }[];
 };

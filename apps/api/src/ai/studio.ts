@@ -2,6 +2,7 @@ import { ZodError } from "zod";
 import { and, eq, isNull, ne, or, lte } from "drizzle-orm";
 import {
   steps,
+  planningSections,
   type Command,
   type Studio,
   type Candidate,
@@ -14,6 +15,7 @@ import {
   explicitPriority,
   consultantRequest,
   instructionsVersion,
+  sectionSchemas,
 } from "./consultant.ts";
 import { packageFiles, validateCandidate } from "./package.ts";
 
@@ -89,6 +91,7 @@ function prepare(current: Session, input: Command) {
     if (s.blueprint) s.previousRequirements = s.blueprint.requirements;
     delete s.feedback;
     delete s.review;
+    delete s.planningDraft;
     s.repairs = 0;
     s.pending = "interview";
   }
@@ -138,21 +141,48 @@ export async function runStudio(
     )
     .run();
   if (!claim.changes) throw Error("session_busy");
+  const sections =
+    (provider.sectionedPlanning || s.planningDraft?.step === step) &&
+    (step === "blueprint" || step === "implementation")
+      ? planningSections[step]
+      : undefined;
+  const draft = s.planningDraft?.step === step ? s.planningDraft : undefined;
+  const section = sections?.[draft?.next ?? 0];
   const start = Date.now();
   let error: string | null = null;
   const metrics = current.metrics;
   let failure: NonNullable<Studio["events"][number]["failure"]> | undefined;
   try {
-    const result = await provider.generate(consultantRequest(current, s, step));
+    const result = await provider.generate(
+      consultantRequest(current, s, step, section),
+    );
     metrics.push({
       provider: provider.name,
       model: provider.model,
       usage: result.usage,
       latencyMs: Date.now() - start,
     });
+    let output = result.output;
+    if (
+      section &&
+      sections &&
+      (step === "blueprint" || step === "implementation")
+    ) {
+      const fields = {
+        ...draft?.fields,
+        ...sectionSchemas[section].parse(output),
+      };
+      const next = (draft?.next ?? 0) + 1;
+      if (next < sections.length) {
+        s.planningDraft = { step, next, fields };
+      } else {
+        output = fields;
+        delete s.planningDraft;
+      }
+    }
     switch (step) {
       case "interview": {
-        const brief = steps.interview.parse(result.output);
+        const brief = steps.interview.parse(output);
         if (
           brief.question &&
           (s.turns.at(-1)?.action === "finish" ||
@@ -205,7 +235,8 @@ export async function runStudio(
         break;
       }
       case "blueprint":
-        const spec = steps.blueprint.parse(result.output);
+        if (section && s.planningDraft) break;
+        const spec = steps.blueprint.parse(output);
         if (
           new Set(spec.requirements.map((r) => r.id)).size !==
           spec.requirements.length
@@ -228,7 +259,8 @@ export async function runStudio(
         s.pending = "implementation";
         break;
       case "implementation": {
-        const plan = steps.implementation.parse(result.output);
+        if (section && s.planningDraft) break;
+        const plan = steps.implementation.parse(output);
         validateCandidate({
           brief: s.brief!,
           blueprint: s.blueprint!,
@@ -240,7 +272,7 @@ export async function runStudio(
         break;
       }
       case "review": {
-        const report = steps.review.parse(result.output);
+        const report = steps.review.parse(output);
         const c = candidate(s);
         const tests = c.implementation.tests.map((t) => t.criterion).join(" ");
         const es = current.idea.locale === "es";
@@ -308,6 +340,7 @@ export async function runStudio(
     valid: !error,
     inputRevision: input.revision,
     failure,
+    section,
     result: error ? undefined : step === "interview" ? s.brief : s[step],
   });
   const saved = db

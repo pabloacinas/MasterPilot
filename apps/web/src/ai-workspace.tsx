@@ -21,6 +21,10 @@ import type {
   GenerationMetrics,
   Discovery,
 } from "@masterpilot/contracts";
+import {
+  planningSections,
+  usesSectionedPlanning,
+} from "@masterpilot/contracts";
 import { strToU8, zipSync } from "fflate";
 import { Connections, GithubPublish } from "./connections.tsx";
 import { usePreferences } from "./preferences.ts";
@@ -354,13 +358,23 @@ export function AiWorkspace() {
     )
       return;
     const paid = provider.billing === "credits";
+    const sectioned = usesSectionedPlanning(provider);
+    const savedSection = s?.planningDraft;
+    const blueprintCalls =
+      sectioned || savedSection?.step === "blueprint"
+        ? planningSections.blueprint.length
+        : 1;
+    const implementationCalls =
+      sectioned || savedSection?.step === "implementation"
+        ? planningSections.implementation.length
+        : 1;
     const calls =
       action === "prepare" || action === "repair"
-        ? 3
+        ? blueprintCalls + implementationCalls + 1
         : action === "continue" && s?.pending === "blueprint"
-          ? 3
+          ? blueprintCalls + implementationCalls + 1 - (savedSection?.next ?? 0)
           : action === "continue" && s?.pending === "implementation"
-            ? 2
+            ? implementationCalls + 1 - (savedSection?.next ?? 0)
             : 1;
     if (
       paid &&

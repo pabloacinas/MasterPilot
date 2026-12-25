@@ -146,3 +146,97 @@ test("without provider there is no deterministic delivery", async ({
   await expect(page.getByRole("button", { name: "Empezar" })).toBeDisabled();
   await expect(page.getByText("Aprobar encargo")).toHaveCount(0);
 });
+
+test("resuming Opus runs the remaining sections under one confirmation", async ({
+  page,
+}) => {
+  const title = "Juego en pausa";
+  const studio = {
+    revision: 9,
+    events: [],
+    turns: [],
+    pending: "blueprint",
+    planningDraft: { step: "blueprint", next: 1, fields: {} },
+    brief: {
+      summary: "Supervivencia por oleadas",
+      goal: "Sobrevivir",
+      audience: "Seguidores",
+      example: "Una oleada",
+      decisions: [],
+      sketch: [],
+      constraints: [],
+      excluded: [],
+      question: null,
+    },
+  };
+  const project = {
+    id: "paused",
+    title,
+    metrics: [],
+    idea: { idea: title, locale: "es" },
+    studio,
+    lastError: "provider_output_truncated",
+  };
+  const pendingStages = [
+    "blueprint",
+    "implementation",
+    "implementation",
+    "implementation",
+    "review",
+    null,
+  ];
+  let calls = 0;
+  await page.route("**/api/providers", (route) =>
+    route.fulfill({
+      json: [
+        {
+          ...profile,
+          kind: "openai-compatible",
+          model: "claude-opus-5-6",
+          baseUrl: "https://api.apimart.ai/v1",
+          billing: "credits",
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/ai/sessions**", async (route) => {
+    const url = new URL(route.request().url()).pathname;
+    if (url.endsWith("/sessions")) return route.fulfill({ json: [project] });
+    if (url.endsWith("/preview"))
+      return route.fulfill({ json: { "SPEC.md": title } });
+    const data = route.request().postDataJSON();
+    expect(data).toMatchObject({
+      action: "continue",
+      revision: 9 + calls,
+      allowCredits: true,
+    });
+    const pending = pendingStages[calls++];
+    return route.fulfill({
+      json: {
+        ...project,
+        lastError: null,
+        studio: {
+          ...studio,
+          revision: 9 + calls,
+          pending,
+          review:
+            pending === null
+              ? { assessment: "Cobertura comprobada", findings: [] }
+              : undefined,
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: new RegExp(title) }).click();
+  const confirmation = page.waitForEvent("dialog");
+  const resume = page.getByRole("button", { name: "Retomar proyecto" }).click();
+  const dialog = await confirmation;
+  expect(dialog.message()).toContain("hasta 6 solicitudes");
+  await dialog.accept();
+  await resume;
+  await expect(
+    page.getByRole("button", { name: "Aprobar encargo" }),
+  ).toBeVisible();
+  expect(calls).toBe(6);
+});
