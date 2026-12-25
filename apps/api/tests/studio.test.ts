@@ -6,7 +6,11 @@ import {
   duplicateSession,
 } from "../src/ai/session.ts";
 import { preview, readFiles, runStudio, signOff } from "../src/ai/studio.ts";
-import { configurableProvider, type AiProvider } from "../src/ai/providers.ts";
+import {
+  configurableProvider,
+  ProviderError,
+  type AiProvider,
+} from "../src/ai/providers.ts";
 import { createApp } from "../src/index.ts";
 import { Vault } from "../src/vault.ts";
 import { randomBytes } from "node:crypto";
@@ -295,27 +299,15 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     model: "claude-opus-5-6",
     billing: "credits" as const,
   };
-  const apimart = configurableProvider(
-    config,
-    "fake-key",
-    true,
-    async (_url, init) => {
-      expect(JSON.parse(String(init?.body))).not.toHaveProperty("max_tokens");
-      return Response.json({
-        choices: [
-          {
-            finish_reason: "length",
-            message: { content: '{"requirements":[' },
-          },
-        ],
-        usage: { prompt_tokens: 300, completion_tokens: 12000 },
+  const paused = await turn(2, "prepare", "", {
+    name: "openai-compatible",
+    model: config.model,
+    generate: async () => {
+      throw new ProviderError("provider_output_truncated", {
+        finishReason: "length",
+        usage: { inputTokens: 300, outputTokens: 8192 },
       });
     },
-  );
-  // Recreate a session paused by the previous single-response planner.
-  const paused = await turn(2, "prepare", "", {
-    ...apimart,
-    sectionedPlanning: false,
   });
   expect(paused.lastError).toBe("provider_output_truncated");
   const saved = await getSession(db, id, owner);
@@ -323,7 +315,7 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
   expect(saved.studio?.events.at(-1)?.failure).toEqual({
     code: "provider_output_truncated",
     finishReason: "length",
-    usage: { inputTokens: 300, outputTokens: 12000 },
+    usage: { inputTokens: 300, outputTokens: 8192 },
   });
   expect(saved.studio?.turns).toEqual(interviewed.studio?.turns);
   const generatedFields: string[][] = [];
@@ -332,18 +324,21 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     config,
     "fake-key",
     true,
-    async (_url, init) => {
+    async (url, init) => {
+      expect(url).toBe("https://api.apimart.ai/v1/messages");
       const payload = JSON.parse(String(init?.body));
-      expect(payload).not.toHaveProperty("max_tokens");
-      const prompt = payload.messages[0].content;
+      expect(payload.max_tokens).toBe(128000);
+      expect(payload.messages[0].role).toBe("user");
+      const prompt = payload.system;
       const schema = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
       const keys = Object.keys(schema.properties);
       generatedFields.push(keys);
       if (keys.includes("requirements") && !interrupted) {
         interrupted = true;
         return Response.json({
-          choices: [{ finish_reason: "length", message: { content: "" } }],
-          usage: { prompt_tokens: 300, completion_tokens: 8192 },
+          stop_reason: "max_tokens",
+          content: [],
+          usage: { input_tokens: 300, output_tokens: 8192 },
         });
       }
       const stage = keys.includes("assessment")
@@ -355,19 +350,19 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
           : "implementation";
       const result = await provider.generate({
         stage,
-        messages: payload.messages,
+        messages: [{ role: "system", content: prompt }, ...payload.messages],
       } as Parameters<AiProvider["generate"]>[0]);
       const fixture = result.output as Record<string, unknown>;
       const portion = Object.fromEntries(
         keys.map((key) => [key, fixture[key]]),
       );
       return Response.json({
-        choices: [
-          {
-            finish_reason: "stop",
-            message: { content: JSON.stringify(portion) },
-          },
+        stop_reason: "end_turn",
+        content: [
+          { type: "thinking", thinking: "internal reasoning ignored" },
+          { type: "text", text: JSON.stringify(portion) },
         ],
+        usage: { input_tokens: 300, output_tokens: 9000 },
       });
     },
   );
@@ -376,6 +371,10 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
   expect(firstSection.studio?.blueprint).toBeUndefined();
   const cut = await turn(4, "continue", "", recoveredProvider);
   expect(cut.lastError).toBe("provider_output_truncated");
+  expect(cut.studio?.events.at(-1)?.failure).toMatchObject({
+    finishReason: "length",
+    outputLimit: 128000,
+  });
   expect(cut.studio?.planningDraft).toEqual(firstSection.studio?.planningDraft);
 
   let resumed = await getSession(db, id, owner);
@@ -393,6 +392,7 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     ["milestones", "instructions"],
     ["assessment", "findings"],
   ]);
+  expect(resumed.metrics.at(-1)?.usage?.outputTokens).toBe(9000);
   expect(resumed.studio?.pending).toBeUndefined();
   expect(resumed.studio?.planningDraft).toBeUndefined();
   expect(resumed.studio?.brief).toEqual(interviewed.studio?.brief);

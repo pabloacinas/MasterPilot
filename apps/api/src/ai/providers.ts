@@ -235,39 +235,60 @@ export function configurableProvider(
           ),
         };
       }
-      if (kind === "anthropic") {
+      const apiMartClaude =
+        sectionedPlanning &&
+        ["interview", "blueprint", "implementation", "review"].includes(
+          request.stage,
+        );
+      if (kind === "anthropic" || apiMartClaude) {
+        // Messages requires max_tokens. Use Opus 5.6's published maximum on
+        // ApiMart instead of inheriting the Chat Completions gateway default.
+        const outputLimit = apiMartClaude ? 128000 : request.maxTokens;
         const raw = (await requestJson(
-          baseUrl + "/messages",
+          apiMartClaude
+            ? new URL("/v1/messages", baseUrl).toString()
+            : baseUrl + "/messages",
           { "x-api-key": key, "anthropic-version": "2023-06-01" },
           {
             model,
             system: request.messages[0].content,
             messages: [request.messages[1]],
-            max_tokens: request.maxTokens,
-            temperature: 0.1,
+            max_tokens: outputLimit,
+            ...(apiMartClaude ? { stream: false } : { temperature: 0.1 }),
           },
           fetcher,
         )) as {
           content?: { type: string; text?: string }[];
           usage?: { input_tokens?: number; output_tokens?: number };
-        };
-        return {
-          output: jsonOutput(
-            raw.content
-              ?.filter((p) => p.type === "text")
-              .map((p) => p.text ?? "")
-              .join(""),
-          ),
-          usage: parseUsage(raw.usage?.input_tokens, raw.usage?.output_tokens),
-        };
+          stop_reason?: string;
+        } | null;
+        const usage = parseUsage(
+          raw?.usage?.input_tokens,
+          raw?.usage?.output_tokens,
+        );
+        const diagnostic = {
+          outputLimit,
+          usage,
+          finishReason:
+            raw?.stop_reason === "max_tokens" ? "length" : undefined,
+        } as const;
+        if (diagnostic.finishReason === "length")
+          throw new ProviderError("provider_output_truncated", diagnostic);
+        if (!Array.isArray(raw?.content))
+          throw new ProviderError("provider_invalid_envelope", diagnostic);
+        const content = raw.content
+          .filter((part) => part?.type === "text")
+          .map((part) => part.text ?? "")
+          .join("");
+        if (!content.trim())
+          throw new ProviderError("provider_empty_output", diagnostic);
+        try {
+          return { output: jsonOutput(content), usage };
+        } catch {
+          throw new ProviderError("provider_invalid_json", diagnostic);
+        }
       }
-      const outputLimit =
-        sectionedPlanning &&
-        ["interview", "blueprint", "implementation", "review"].includes(
-          request.stage,
-        )
-          ? undefined
-          : request.maxTokens;
+      const outputLimit = request.maxTokens;
       const raw = (await requestJson(
         baseUrl + "/chat/completions",
         { Authorization: "Bearer " + key },
