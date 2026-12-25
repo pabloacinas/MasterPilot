@@ -12,6 +12,8 @@ Probar conexión consulta el catálogo con el borrador o la clave guardada y mue
 
 El flujo de estudio omite el parámetro de límite de salida al llamar a Opus 5.6 mediante ApiMart. Se aplican los límites del proveedor. Los intentos fallidos registran el código y, cuando están disponibles, el estado HTTP, el motivo de finalización, el límite de salida y el consumo. Se excluyen cuerpos de error y textos de respuesta. Una simulación reproduce el truncamiento de ApiMart y verifica que se retoma la arquitectura conservando la entrevista. No se hicieron llamadas de pago.
 
+La traza del proyecto de prueba mostró un corte de ApiMart a 8 192 tokens sin límite enviado por MasterPilot. Al retomar una operación que terminó por truncamiento, el estudio solicita una respuesta más compacta para el mismo esquema, con todos los requisitos obligatorios. La simulación comprueba este cambio y la conservación de la entrevista. No se repitió la llamada real.
+
 ## Historial del prototipo
 
 El plan anterior corresponde a la revisión local del 22-12-2026. El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.

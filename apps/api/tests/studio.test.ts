@@ -322,10 +322,32 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     usage: { inputTokens: 300, outputTokens: 12000 },
   });
   expect(saved.studio?.turns).toEqual(interviewed.studio?.turns);
-  const resumed = await turn(3, "continue", "", {
-    ...provider,
-    model: config.model,
-  });
+  const recoveredProvider = configurableProvider(
+    config,
+    "fake-key",
+    true,
+    async (_url, init) => {
+      const payload = JSON.parse(String(init?.body));
+      expect(payload).not.toHaveProperty("max_tokens");
+      expect(payload.messages[0].content).toContain("previous output exceeded");
+      expect(payload.messages[0].content).toContain(
+        "Keep every distinct mandatory behavior",
+      );
+      const result = await provider.generate({
+        stage: "blueprint",
+        messages: payload.messages,
+      } as Parameters<AiProvider["generate"]>[0]);
+      return Response.json({
+        choices: [
+          {
+            finish_reason: "stop",
+            message: { content: JSON.stringify(result.output) },
+          },
+        ],
+      });
+    },
+  );
+  const resumed = await turn(3, "continue", "", recoveredProvider);
   expect(resumed.lastError).toBeNull();
   expect(resumed.studio?.pending).toBe("implementation");
   expect(resumed.studio?.brief).toEqual(interviewed.studio?.brief);
