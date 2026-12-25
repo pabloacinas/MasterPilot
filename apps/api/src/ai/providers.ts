@@ -14,14 +14,12 @@ import {
   type ProviderInput,
 } from "@masterpilot/contracts";
 
-export const MAX_OUTPUT_TOKENS = 2200;
 export type ProviderName = GenerationMetrics["provider"];
 export type AiMessage = { role: "system" | "user"; content: string };
 export type GenerationRequest = {
   stage: AiStage | "interview" | "blueprint" | "implementation" | "review";
   messages: AiMessage[];
   schema: Record<string, unknown>;
-  maxTokens: number;
   idea: AiIdea;
   discovery?: Discovery;
   clarificationHistory?: {
@@ -43,6 +41,8 @@ export class ProviderError extends Error {
     public readonly code:
       | "invalid_response"
       | "provider_unavailable"
+      | "provider_insufficient_balance"
+      | "provider_model_limit_unknown"
       | "quota_exhausted"
       | "authorization_required"
       | "invalid_configuration"
@@ -82,7 +82,6 @@ export function buildRequest(
     discovery,
     clarificationHistory,
     schema,
-    maxTokens: MAX_OUTPUT_TOKENS,
     messages: [
       {
         role: "system",
@@ -141,20 +140,23 @@ async function requestJson(
   headers: Record<string, string>,
   payload: unknown,
   fetcher: typeof fetch,
+  waitForGeneration = false,
 ) {
   let response: Response;
   try {
     response = await fetcher(url, {
-      method: "POST",
+      method: payload === undefined ? "GET" : "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(payload),
       redirect: "error",
-      signal: AbortSignal.timeout(90_000),
+      signal: waitForGeneration ? undefined : AbortSignal.timeout(90_000),
     });
   } catch {
     throw new ProviderError("provider_unavailable");
   }
   const diagnostic = { httpStatus: response.status };
+  if (response.status === 402)
+    throw new ProviderError("provider_insufficient_balance", diagnostic);
   if (response.status === 429)
     throw new ProviderError("quota_exhausted", diagnostic);
   if (response.status === 401 || response.status === 403)
@@ -184,11 +186,9 @@ export function configurableProvider(
     model,
     sectionedPlanning,
     async generate(request) {
+      const studioRequest =
+        request.stage !== "discovery" && request.stage !== "plan";
       if (kind === "gemini") {
-        const heliumReview =
-          request.stage === "review" &&
-          /^gemini-(?:4-)?helium$/.test(model.replace(/^models\//, ""));
-        const outputLimit = heliumReview ? undefined : request.maxTokens;
         const raw = (await requestJson(
           baseUrl +
             "/models/" +
@@ -207,18 +207,11 @@ export function configurableProvider(
               ...(request.stage === "review"
                 ? { responseJsonSchema: request.schema }
                 : {}),
-              maxOutputTokens: outputLimit,
               temperature: 0.1,
-              ...(heliumReview
-                ? { thinkingConfig: { thinkingLevel: "LOW" } }
-                : /^gemini-2\.5-flash/.test(model)
-                  ? { thinkingConfig: { thinkingBudget: 0 } }
-                  : /^gemini-3\.[15]-flash-lite/.test(model)
-                    ? { thinkingConfig: { thinkingLevel: "MINIMAL" } }
-                    : {}),
             },
           },
           fetcher,
+          studioRequest,
         )) as {
           candidates?: {
             finishReason?: string;
@@ -259,7 +252,6 @@ export function configurableProvider(
                   : undefined;
         const diagnostic = {
           finishReason,
-          outputLimit,
           usage,
         } as const;
         if (finishReason === "length")
@@ -276,18 +268,27 @@ export function configurableProvider(
       }
       const apiMartClaude =
         sectionedPlanning &&
-        ["interview", "blueprint", "implementation", "review"].includes(
-          request.stage,
-        );
+        ["interview", "blueprint", "implementation"].includes(request.stage);
       if (kind === "anthropic" || apiMartClaude) {
         // Messages requires max_tokens. Use Opus 5.6's published maximum on
         // ApiMart instead of inheriting the Chat Completions gateway default.
-        const outputLimit = apiMartClaude ? 128000 : request.maxTokens;
+        const headers = { "x-api-key": key, "anthropic-version": "2023-06-01" };
+        const metadata = apiMartClaude
+          ? { max_tokens: 128000 }
+          : await requestJson(
+              baseUrl + "/models/" + encodeURIComponent(model),
+              headers,
+              undefined,
+              fetcher,
+            );
+        const outputLimit = metadata?.max_tokens ?? metadata?.max_output_tokens;
+        if (!Number.isSafeInteger(outputLimit) || outputLimit <= 0)
+          throw new ProviderError("provider_model_limit_unknown");
         const raw = (await requestJson(
           apiMartClaude
             ? new URL("/v1/messages", baseUrl).toString()
             : baseUrl + "/messages",
-          { "x-api-key": key, "anthropic-version": "2023-06-01" },
+          headers,
           {
             model,
             system: request.messages[0].content,
@@ -296,6 +297,7 @@ export function configurableProvider(
             ...(apiMartClaude ? { stream: false } : { temperature: 0.1 }),
           },
           fetcher,
+          studioRequest,
         )) as {
           content?: { type: string; text?: string }[];
           usage?: { input_tokens?: number; output_tokens?: number };
@@ -327,17 +329,16 @@ export function configurableProvider(
           throw new ProviderError("provider_invalid_json", diagnostic);
         }
       }
-      const outputLimit = request.maxTokens;
       const raw = (await requestJson(
         baseUrl + "/chat/completions",
         { Authorization: "Bearer " + key },
         {
           model,
           messages: request.messages,
-          max_tokens: outputLimit,
           stream: false,
         },
         fetcher,
+        studioRequest,
       )) as {
         choices?: {
           finish_reason?: unknown;
@@ -362,7 +363,6 @@ export function configurableProvider(
       );
       const diagnostic = {
         finishReason,
-        outputLimit,
         usage,
       } as const;
 
@@ -394,7 +394,6 @@ export async function testConnection(provider: AiProvider) {
       properties: { ok: { type: "boolean" } },
       required: ["ok"],
     },
-    maxTokens: 128,
     messages: [
       { role: "system", content: 'Return only this JSON object: {"ok":true}.' },
       { role: "user", content: "Connection check" },

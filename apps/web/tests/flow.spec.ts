@@ -232,7 +232,7 @@ test("resuming Opus runs the remaining sections under one confirmation", async (
   const confirmation = page.waitForEvent("dialog");
   const resume = page.getByRole("button", { name: "Retomar proyecto" }).click();
   const dialog = await confirmation;
-  expect(dialog.message()).toContain("hasta 6 solicitudes");
+  expect(dialog.message()).toContain("puede consumir créditos");
   await dialog.accept();
   await resume;
   await expect(

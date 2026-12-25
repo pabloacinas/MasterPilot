@@ -46,10 +46,7 @@ function prepare(current: Session, input: Command) {
     if (!s.brief || s.brief.question || s.pending || current.approvedAt)
       throw Error("session_changed");
     if (action === "repair") {
-      if (
-        !s.review?.findings.some((f) => f.severity === "blocker") ||
-        s.repairs >= 2
-      )
+      if (!s.review?.findings.some((f) => f.severity === "blocker"))
         throw Error("session_changed");
       s.feedback = JSON.stringify(s.review.findings);
       s.repairs++;
@@ -154,6 +151,14 @@ export async function runStudio(
   const draft = s.planningDraft?.step === step ? s.planningDraft : undefined;
   const section = sections?.[draft?.next ?? 0];
   const start = Date.now();
+  // Keep the reservation alive during slow inference, while preserving crash recovery.
+  const heartbeat = setInterval(() => {
+    db.update(sessions)
+      .set({ leaseUntil: Date.now() + 150000 })
+      .where(and(eq(sessions.id, id), eq(sessions.attemptId, attempt)))
+      .run();
+  }, 30000);
+  heartbeat.unref();
   let error: string | null = null;
   const metrics = current.metrics;
   let failure: NonNullable<Studio["events"][number]["failure"]> | undefined;
@@ -378,6 +383,8 @@ export async function runStudio(
           }
         : {}),
     };
+  } finally {
+    clearInterval(heartbeat);
   }
   s.events.push({
     revision: s.revision,

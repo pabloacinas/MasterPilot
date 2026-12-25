@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { discoverySchema, structuredPlanSchema } from "./ai.ts";
 
-const text = z.string().trim().min(1).max(4000);
+const text = z.string().trim().min(1);
 const question = z
   .object({
     prompt: text,
@@ -61,36 +61,41 @@ export const blueprint = z.object({
   requirements: z
     .array(
       discoverySchema.shape.requirements.element.extend({
+        description: text,
+        source: text,
         component: text.describe("Exact component name from architecture"),
         scenario: text.describe(
           "Trigger, user action and observable outcome or failure",
         ),
       }),
     )
-    .min(1)
-    .max(20),
-  architecture: structuredPlanSchema.shape.architecture,
+    .min(1),
+  architecture: structuredPlanSchema.shape.architecture.element
+    .extend({ component: text, rationale: text })
+    .array()
+    .min(1),
   design: text,
   setup: text,
   security: text,
   database: text.nullable(),
   api: text.nullable(),
 });
-export const implementation = structuredPlanSchema
-  .pick({ tasks: true })
-  .extend({
-    tests: structuredPlanSchema.shape.tests.element
-      .extend({ criterion: z.string().trim().min(1) })
-      .array()
-      .min(1)
-      .max(30),
-    milestones: z
-      .array(
-        z.object({ outcome: text, taskIds: z.array(text).min(1), demo: text }),
-      )
-      .min(1),
-    instructions: text,
-  });
+export const implementation = z.object({
+  tasks: structuredPlanSchema.shape.tasks.element
+    .extend({ description: text })
+    .array()
+    .min(1),
+  tests: structuredPlanSchema.shape.tests.element
+    .extend({ criterion: z.string().trim().min(1) })
+    .array()
+    .min(1),
+  milestones: z
+    .array(
+      z.object({ outcome: text, taskIds: z.array(text).min(1), demo: text }),
+    )
+    .min(1),
+  instructions: text,
+});
 export const review = z.object({
   assessment: text,
   findings: z.array(
@@ -189,7 +194,7 @@ export const command = z
       "continue",
       "repair",
     ]),
-    answer: z.string().trim().max(8000).default(""),
+    answer: z.string().trim().default(""),
   })
   .strict();
 export type Command = z.infer<typeof command>;

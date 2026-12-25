@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const aiIdeaSchema = z.object({
-  idea: z.string().trim().min(1).max(4000),
-  context: z.string().trim().max(8000).default(""),
+  idea: z.string().trim().min(1),
+  context: z.string().trim().default(""),
   locale: z.enum(["es", "en"]),
 });
 export type AiIdea = z.infer<typeof aiIdeaSchema>;

@@ -138,7 +138,6 @@ it("requests structured Gemini review and distinguishes a truncated response", a
   const request = {
     stage: "review",
     schema,
-    maxTokens: 5000,
     idea: { idea: "Reserva", context: "", locale: "es" },
     messages: [
       { role: "system", content: "Review" },
@@ -157,8 +156,9 @@ it("requests structured Gemini review and distinguishes a truncated response", a
     async (_url, init) => {
       const config = JSON.parse(String(init?.body)).generationConfig;
       expect(config.responseJsonSchema).toEqual(schema);
-      expect(config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+      expect(config).not.toHaveProperty("thinkingConfig");
       expect(config).not.toHaveProperty("maxOutputTokens");
+      expect(init?.signal).toBeUndefined();
       return Response.json({
         candidates: [{ finishReason: "MAX_TOKENS" }],
         usageMetadata: { promptTokenCount: 100, thoughtsTokenCount: 5000 },
@@ -172,6 +172,44 @@ it("requests structured Gemini review and distinguishes a truncated response", a
       usage: { inputTokens: 100, outputTokens: 5000 },
     },
   });
+});
+
+it("uses the provider's metadata when native Claude requires max_tokens", async () => {
+  const methods: string[] = [];
+  const provider = configurableProvider(
+    {
+      kind: "anthropic",
+      baseUrl: "https://api.anthropic.com/v1",
+      model: "claude-sonnet-5-6",
+      billing: "credits",
+    },
+    "fake",
+    true,
+    async (_url, init) => {
+      methods.push(String(init?.method));
+      if (init?.method === "GET") return Response.json({ max_tokens: 64000 });
+      expect(JSON.parse(String(init?.body)).max_tokens).toBe(64000);
+      expect(init?.signal).toBeUndefined();
+      return Response.json({
+        stop_reason: "end_turn",
+        content: [
+          { type: "text", text: '{"assessment":"Revisado","findings":[]}' },
+        ],
+      });
+    },
+  );
+  await expect(
+    provider.generate({
+      stage: "review",
+      schema: {},
+      idea: { idea: "Reserva", context: "", locale: "es" },
+      messages: [
+        { role: "system", content: "Review" },
+        { role: "user", content: "{}" },
+      ],
+    }),
+  ).resolves.toMatchObject({ output: { findings: [] } });
+  expect(methods).toEqual(["GET", "POST"]);
 });
 const afterEachCleanup: (() => void)[] = [];
 afterEach(() => afterEachCleanup.splice(0).forEach((close) => close()));
@@ -370,14 +408,28 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     "fake-key",
     true,
     async (url, init) => {
-      expect(url).toBe("https://api.apimart.ai/v1/messages");
       const payload = JSON.parse(String(init?.body));
-      expect(payload.max_tokens).toBe(128000);
-      expect(payload.messages[0].role).toBe("user");
-      const prompt = payload.system;
+      const native = url === "https://api.apimart.ai/v1/messages";
+      const prompt = native ? payload.system : payload.messages[0].content;
       const schema = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
       const keys = Object.keys(schema.properties);
       generatedFields.push(keys);
+      if (keys.includes("assessment")) {
+        expect(url).toBe("https://api.apimart.ai/v1/chat/completions");
+        expect(payload).not.toHaveProperty("max_tokens");
+        return Response.json({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: '{"assessment":"Revisado","findings":[]}' },
+            },
+          ],
+          usage: { prompt_tokens: 300, completion_tokens: 9000 },
+        });
+      }
+      expect(native).toBe(true);
+      expect(payload.max_tokens).toBe(128000);
+      expect(payload.messages[0].role).toBe("user");
       if (keys.includes("requirements") && !interrupted) {
         interrupted = true;
         return Response.json({

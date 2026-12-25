@@ -358,32 +358,10 @@ export function AiWorkspace() {
     )
       return;
     const paid = provider.billing === "credits";
-    const sectioned = usesSectionedPlanning(provider);
-    const savedSection = s?.planningDraft;
-    const blueprintCalls =
-      sectioned || savedSection?.step === "blueprint"
-        ? planningSections.blueprint.length
-        : 1;
-    const implementationCalls =
-      sectioned || savedSection?.step === "implementation"
-        ? planningSections.implementation.length
-        : 1;
-    const calls =
-      action === "prepare" || action === "repair"
-        ? blueprintCalls + implementationCalls + 1
-        : action === "continue" && s?.pending === "blueprint"
-          ? blueprintCalls + implementationCalls + 1 - (savedSection?.next ?? 0)
-          : action === "continue" && s?.pending === "implementation"
-            ? implementationCalls + 1 - (savedSection?.next ?? 0)
-            : 1;
     if (
       paid &&
       !confirm(
-        "Usar " +
-          provider.name +
-          " puede consumir créditos en hasta " +
-          calls +
-          " solicitudes. ¿Continuar?",
+        "Usar " + provider.name + " puede consumir créditos. ¿Continuar?",
       )
     )
       return;
@@ -399,7 +377,7 @@ export function AiWorkspace() {
         setProject(current);
         draft("", "");
       }
-      for (let i = 0; i < (paid ? calls : calls + 3); i++) {
+      while (true) {
         const stage = current.studio?.pending;
         setBusy(
           action === "prepare" || action === "repair" || stage === "blueprint"
@@ -659,7 +637,6 @@ export function AiWorkspace() {
                       value={idea}
                       onChange={(e) => draft(e.target.value, context)}
                       rows={5}
-                      maxLength={4000}
                       placeholder="Quiero crear un juego para mis directos en el que…"
                     />
                     <div className="actions">
@@ -686,7 +663,6 @@ export function AiWorkspace() {
                     <textarea
                       aria-label="Contexto"
                       rows={3}
-                      maxLength={8000}
                       value={context}
                       onChange={(e) => draft(idea, e.target.value)}
                     />
@@ -799,7 +775,7 @@ export function AiWorkspace() {
                             <p>{f.fix}</p>
                           </div>
                         ))}
-                        {blocked && s.repairs < 2 && (
+                        {blocked && (
                           <button
                             disabled={!available}
                             className="primary"
@@ -890,7 +866,6 @@ export function AiWorkspace() {
                             aria-label="Editar resumen"
                             rows={6}
                             value={summary}
-                            maxLength={7600}
                             onChange={(e) => setSummary(e.target.value)}
                           />
                           <div className="actions">
@@ -1034,7 +1009,6 @@ export function AiWorkspace() {
         <textarea
           id="reply"
           rows={2}
-          maxLength={6000}
           disabled={locked}
           placeholder="Puedes añadir matices o proponer algo distinto…"
           value={answer}

@@ -22,6 +22,12 @@ La arquitectura terminó por secciones, pero el endpoint compatible volvió a tr
 
 El arranque conjunto espera a que la API responda después de abrir SQLite. Se comprobó en frío el orden de arranque y el acceso a la API mediante el proxy de Vite. La generación por secciones registra rutas de campos inválidos y comprueba la cobertura y referencias antes de ensamblar. Los criterios de aceptación conservan el texto detallado que devuelve el proveedor. Las pruebas simuladas cubren la recuperación de un hito inválido conservando las secciones previas.
 
+Con la autorización del propietario, se completaron las secciones del encargo real hasta la revisión. ApiMart devolvió HTTP 402 al reintentar la revisión. La aplicación conserva el paquete candidato y distingue este rechazo de una caída de red. La aprobación queda pendiente.
+
+## Límites de generación local
+
+El estudio envía el historial completo y no fija un máximo de salida para Gemini ni para Chat Completions. Claude Messages requiere ese parámetro y utiliza el máximo publicado o devuelto por el proveedor. Las llamadas del estudio pueden continuar más allá del tiempo de espera anterior y cada intento activo renueva su reserva de sesión. El recorrido avanza hasta completar las secciones o recibir un fallo, y el usuario puede pedir otra corrección manual si la revisión detecta bloqueos. Siguen vigentes las cuotas y las restricciones del proveedor, la confirmación de uso de créditos y la validación del encargo.
+
 ## Historial del prototipo
 
 El plan anterior corresponde a la revisión local del 22-12-2026. El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.

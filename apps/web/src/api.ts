@@ -8,6 +8,10 @@ export const errorMessages: Record<string, string> = {
     "Revisa la URL y el nombre del modelo. Es posible que el modelo ya no esté disponible.",
   provider_unavailable:
     "El proveedor no respondió. Puedes volver a intentarlo sin perder el progreso.",
+  provider_insufficient_balance:
+    "El proveedor rechazó la solicitud por saldo insuficiente. El avance está guardado.",
+  provider_model_limit_unknown:
+    "Esta API exige un máximo de salida, pero no informó del máximo del modelo.",
   quota_exhausted:
     "Has alcanzado el límite del proveedor. El progreso está guardado.",
   provider_output_truncated:
