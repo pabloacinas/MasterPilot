@@ -173,7 +173,7 @@ export async function runStudio(
       sections &&
       (step === "blueprint" || step === "implementation")
     ) {
-      const fields = {
+      const fields: Record<string, unknown> = {
         ...draft?.fields,
         ...sectionSchemas[section].parse(output),
       };
