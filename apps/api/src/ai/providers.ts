@@ -257,13 +257,21 @@ export function configurableProvider(
           usage: parseUsage(raw.usage?.input_tokens, raw.usage?.output_tokens),
         };
       }
+      const outputLimit =
+        model === "claude-opus-5-6" &&
+        new URL(baseUrl).hostname === "api.apimart.ai" &&
+        ["interview", "blueprint", "implementation", "review"].includes(
+          request.stage,
+        )
+          ? undefined
+          : request.maxTokens;
       const raw = (await requestJson(
         baseUrl + "/chat/completions",
         { Authorization: "Bearer " + key },
         {
           model,
           messages: request.messages,
-          max_tokens: request.maxTokens,
+          max_tokens: outputLimit,
           stream: false,
         },
         fetcher,
@@ -291,7 +299,7 @@ export function configurableProvider(
       );
       const diagnostic = {
         finishReason,
-        outputLimit: request.maxTokens,
+        outputLimit,
         usage,
       } as const;
 

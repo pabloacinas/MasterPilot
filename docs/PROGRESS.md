@@ -10,7 +10,7 @@ Probar conexión consulta el catálogo con el borrador o la clave guardada y mue
 
 ## Reanudación y diagnóstico de Opus 5.6
 
-La arquitectura y las tareas permiten hasta 12 000 tokens de salida por llamada con Opus 5.6. Los intentos fallidos registran el código y, cuando están disponibles, el estado HTTP, el motivo de finalización, el límite de salida y el consumo. Se excluyen cuerpos de error y textos de respuesta. Una simulación reproduce el truncamiento de ApiMart y verifica que se retoma la arquitectura conservando la entrevista. No se hicieron llamadas de pago.
+El flujo de estudio omite el parámetro de límite de salida al llamar a Opus 5.6 mediante ApiMart. Se aplican los límites del proveedor. Los intentos fallidos registran el código y, cuando están disponibles, el estado HTTP, el motivo de finalización, el límite de salida y el consumo. Se excluyen cuerpos de error y textos de respuesta. Una simulación reproduce el truncamiento de ApiMart y verifica que se retoma la arquitectura conservando la entrevista. No se hicieron llamadas de pago.
 
 ## Historial del prototipo
 

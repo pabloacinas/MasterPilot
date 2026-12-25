@@ -300,7 +300,7 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
     "fake-key",
     true,
     async (_url, init) => {
-      expect(JSON.parse(String(init?.body)).max_tokens).toBe(12000);
+      expect(JSON.parse(String(init?.body))).not.toHaveProperty("max_tokens");
       return Response.json({
         choices: [
           {
@@ -319,7 +319,6 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
   expect(saved.studio?.events.at(-1)?.failure).toEqual({
     code: "provider_output_truncated",
     finishReason: "length",
-    outputLimit: 12000,
     usage: { inputTokens: 300, outputTokens: 12000 },
   });
   expect(saved.studio?.turns).toEqual(interviewed.studio?.turns);

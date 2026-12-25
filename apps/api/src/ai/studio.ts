@@ -143,9 +143,7 @@ export async function runStudio(
   const metrics = current.metrics;
   let failure: NonNullable<Studio["events"][number]["failure"]> | undefined;
   try {
-    const result = await provider.generate(
-      consultantRequest(current, s, step, provider.model),
-    );
+    const result = await provider.generate(consultantRequest(current, s, step));
     metrics.push({
       provider: provider.name,
       model: provider.model,
