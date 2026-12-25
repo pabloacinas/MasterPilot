@@ -354,6 +354,21 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
         messages: [{ role: "system", content: prompt }, ...payload.messages],
       } as Parameters<AiProvider["generate"]>[0]);
       const fixture = result.output as Record<string, unknown>;
+      if (keys.includes("tests")) {
+        const tests = fixture.tests as {
+          id: string;
+          requirementId: string;
+          criterion: string;
+        }[];
+        const [acceptance] = tests;
+        acceptance.criterion +=
+          " " + "Comprobar el resultado observable. ".repeat(35);
+        tests.push({
+          id: "P-99",
+          requirementId: "R-99",
+          criterion: "Referencia inventada.",
+        });
+      }
       const portion = Object.fromEntries(
         keys.map((key) => [key, fixture[key]]),
       );
@@ -410,6 +425,9 @@ it("records an ApiMart truncation and resumes the same blueprint with the saved 
   ]);
   expect(resumed.metrics.at(-1)?.usage?.outputTokens).toBe(9000);
   expect(resumed.studio?.pending).toBeUndefined();
+  expect(resumed.studio?.implementation?.tests.map((test) => test.id)).toEqual([
+    "P-01",
+  ]);
   expect(resumed.studio?.planningDraft).toBeUndefined();
   expect(resumed.studio?.brief).toEqual(interviewed.studio?.brief);
   expect(resumed.studio?.turns).toEqual(interviewed.studio?.turns);

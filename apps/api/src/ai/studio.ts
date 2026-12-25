@@ -184,8 +184,14 @@ export async function runStudio(
         );
       if (section === "tests" && s.blueprint) {
         const tasks = sectionSchemas.tasks.parse(fields).tasks;
-        const tests = sectionSchemas.tests.parse(fields).tests;
+        const requirementIds = new Set(
+          s.blueprint.requirements.map((requirement) => requirement.id),
+        );
+        const tests = sectionSchemas.tests
+          .parse(fields)
+          .tests.filter((test) => requirementIds.has(test.requirementId));
         validateImplementationCoverage(s.blueprint, { tasks, tests });
+        fields.tests = tests;
       }
       const next = (draft?.next ?? 0) + 1;
       if (next < sections.length) {
@@ -337,7 +343,7 @@ export async function runStudio(
   } catch (e) {
     const validationIssue =
       e instanceof Error &&
-      /^(Missing (task|acceptance test) for R-\d+|Invalid (task|acceptance test) reference|Duplicate identifiers|Circular task dependency|Missing required coverage|Generic task or circular acceptance test|Milestones must reference every planned task and only planned tasks)$/.test(
+      /^(T-\d+ (depends on unknown task T-\d+|references unknown requirement R-\d+)|Missing (task|acceptance test) for R-\d+|Invalid (task|acceptance test) reference|Duplicate identifiers|Circular task dependency|Missing required coverage|Generic task or circular acceptance test|Milestones must reference every planned task and only planned tasks)$/.test(
         e.message,
       )
         ? e.message

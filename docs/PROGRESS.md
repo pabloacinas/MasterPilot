@@ -18,6 +18,10 @@ Un segundo intento volvió a cortarse a 8 192 tokens con la instrucción de brev
 
 La arquitectura terminó por secciones, pero el endpoint compatible volvió a truncar los requisitos a 8 192 tokens. El flujo de estudio con Opus 5.6 usa ahora la API de mensajes de Claude en ApiMart. Este endpoint exige que se envíe max_tokens, por lo que se solicita el máximo publicado por Anthropic, 128 000 tokens. Se conserva el borrador por secciones. Una prueba simula una respuesta de más de 8 192 tokens facturados y el manejo del motivo de parada nativo, sin llamadas de pago.
 
+## Arranque local y validación del plan
+
+El arranque conjunto espera a que la API responda después de abrir SQLite. Se comprobó en frío el orden de arranque y el acceso a la API mediante el proxy de Vite. La generación por secciones registra rutas de campos inválidos y comprueba la cobertura y referencias antes de ensamblar. Los criterios de aceptación conservan el texto detallado que devuelve el proveedor. Las pruebas simuladas cubren la recuperación de un hito inválido conservando las secciones previas.
+
 ## Historial del prototipo
 
 El plan anterior corresponde a la revisión local del 22-12-2026. El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.

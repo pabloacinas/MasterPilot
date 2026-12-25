@@ -111,6 +111,10 @@ export function consultantRequest(
     implementation: step === "review" ? state.implementation : undefined,
     feedback: state.feedback,
     completedSections: section ? state.planningDraft?.fields : undefined,
+    validRequirementIds:
+      section === "tests"
+        ? state.blueprint?.requirements.map((requirement) => requirement.id)
+        : undefined,
     latestClientChangeToVerify:
       step === "review"
         ? [...state.turns]
@@ -160,6 +164,16 @@ export function consultantRequest(
             ? [
                 "The previous plan failed this validation. Correct it in the current section: " +
                   lastAttempt.failure.validationIssue,
+              ]
+            : []),
+          ...(section === "tests"
+            ? [
+                "Copy every requirementId from validRequirementIds exactly. Do not invent IDs. Write at least one test for every listed ID and omit unrelated tests.",
+              ]
+            : []),
+          ...(step === "review"
+            ? [
+                "The top-level object must contain assessment (a string) and findings (an array). If the review found no issues, use an explicit empty array. Never use null, a string, or an object for findings.",
               ]
             : []),
           "Output language " +

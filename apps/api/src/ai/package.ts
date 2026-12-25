@@ -4,6 +4,22 @@ export function validateTaskCoverage(
   blueprint: Candidate["blueprint"],
   tasks: Candidate["implementation"]["tasks"],
 ) {
+  const taskIds = new Set(tasks.map((task) => task.id));
+  const requirementIds = new Set(
+    blueprint.requirements.map((requirement) => requirement.id),
+  );
+  for (const task of tasks) {
+    const invalidDependency = task.dependsOn.find((id) => !taskIds.has(id));
+    if (invalidDependency)
+      throw Error(task.id + " depends on unknown task " + invalidDependency);
+    const invalidRequirement = task.requirementIds.find(
+      (id) => !requirementIds.has(id),
+    );
+    if (invalidRequirement)
+      throw Error(
+        task.id + " references unknown requirement " + invalidRequirement,
+      );
+  }
   for (const requirement of blueprint.requirements) {
     if (!tasks.some((task) => task.requirementIds.includes(requirement.id)))
       throw Error("Missing task for " + requirement.id);
@@ -36,9 +52,10 @@ export function validateImplementationCoverage(
         (r) => r.description.toLowerCase() === t.criterion.toLowerCase(),
       ),
     ) ||
-    /resolver e implementar qué debe hacer|demostrar con evidencia que se cumple la decisión|\b(TBD|TODO)\b/i.test(
+    /resolver e implementar qué debe hacer|demostrar con evidencia que se cumple la decisión/i.test(
       JSON.stringify(p),
-    )
+    ) ||
+    /\b(TBD|TODO)\b/u.test(JSON.stringify(p))
   )
     throw Error("Generic task or circular acceptance test");
 }

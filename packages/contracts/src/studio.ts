@@ -77,8 +77,13 @@ export const blueprint = z.object({
   api: text.nullable(),
 });
 export const implementation = structuredPlanSchema
-  .pick({ tasks: true, tests: true })
+  .pick({ tasks: true })
   .extend({
+    tests: structuredPlanSchema.shape.tests.element
+      .extend({ criterion: z.string().trim().min(1) })
+      .array()
+      .min(1)
+      .max(30),
     milestones: z
       .array(
         z.object({ outcome: text, taskIds: z.array(text).min(1), demo: text }),
