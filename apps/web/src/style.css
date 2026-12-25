@@ -1266,3 +1266,5 @@ input:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 :root[data-theme="dark"] .rail-footer,
 :root[data-theme="dark"] .utility-button:hover,
 :root[data-theme="dark"] .utility-button.active { color: var(--rail-accent); }
+
+fieldset.connection-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

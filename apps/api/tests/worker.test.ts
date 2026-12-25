@@ -68,6 +68,47 @@ describe("local server and vault", () => {
     store.remove(saved.id);
     expect(store.list()).toEqual([]);
   });
+  it("checks a draft key without saving it and returns all Gemini generation pages", async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(init?.headers).toMatchObject({ "x-goog-api-key": profile.apiKey });
+      return new URL(url).searchParams.has("pageToken")
+        ? Response.json({
+            models: [
+              {
+                name: "models/second",
+                supportedGenerationMethods: ["generateContent"],
+              },
+            ],
+          })
+        : Response.json({
+            models: [
+              {
+                name: "models/first",
+                supportedGenerationMethods: ["generateContent"],
+              },
+              {
+                name: "models/embedding",
+                supportedGenerationMethods: ["embedContent"],
+              },
+            ],
+            nextPageToken: "page-two",
+          });
+    });
+    const app = createApp(
+      database.db,
+      vault,
+      fetcher as unknown as typeof fetch,
+    );
+    const response = await app.request("http://localhost/api/providers/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(profile),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(["first", "second"]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(database.db.select().from(providerProfiles).all()).toEqual([]);
+  });
   it("never executes a credits-backed connection check without explicit consent", async () => {
     const fetcher = vi.fn(async () =>
       Response.json({

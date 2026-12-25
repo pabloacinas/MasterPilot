@@ -69,8 +69,42 @@ export function Connections() {
   const [tokenForm, setTokenForm] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
   const [models, setModels] = useState<string[]>([]);
+  const [connection, setConnection] = useState<{ ok: boolean; text: string }>();
+  function resetConnection() {
+    setModels([]);
+    setConnection(undefined);
+  }
+  async function checkConnection(draft: Form) {
+    resetConnection();
+    try {
+      const result = await api<string[]>("/providers/check", "POST", {
+        id: draft.id,
+        kind: draft.kind,
+        baseUrl: draft.baseUrl,
+        apiKey: draft.apiKey.trim() || undefined,
+      });
+      setModels(result);
+      if (result.length && !result.includes(draft.model)) setField("model", "");
+      setConnection({
+        ok: true,
+        text: result.length
+          ? "Conexión correcta. Elige entre " +
+            result.length +
+            (result.length === 1 ? " modelo." : " modelos.")
+          : "Conexión correcta. El proveedor no devolvió modelos. Puedes escribir el identificador.",
+      });
+    } catch (error) {
+      setConnection({
+        ok: false,
+        text: "No se pudo verificar la conexión. " + errorText(error),
+      });
+    }
+    return "";
+  }
   const formOpen = editing || (providers.isSuccess && !providers.data.length);
   function setField<K extends keyof Form>(key: K, value: Form[K]) {
+    if (key === "apiKey" || key === "baseUrl" || key === "kind")
+      resetConnection();
     setForm((current) => ({ ...current, [key]: value }));
   }
   function announce() {
@@ -98,14 +132,14 @@ export function Connections() {
     );
   }
   function edit(profile: ProviderProfile) {
-    setModels([]);
+    resetConnection();
     setForm({ ...profile, apiKey: "" });
     setEditing(true);
     announce();
     focusEditor();
   }
   function startNew() {
-    setModels([]);
+    resetConnection();
     setForm(formFor("gemini"));
     setEditing(true);
     announce();
@@ -117,6 +151,7 @@ export function Connections() {
         ...form,
         apiKey: form.apiKey.trim() || undefined,
       });
+      resetConnection();
       setForm(formFor(form.kind));
       setEditing(false);
       return "Proveedor guardado.";
@@ -196,7 +231,11 @@ export function Connections() {
               Configura varias cuentas y cambia de modelo cuando lo necesites.
             </p>
           </div>
-          <button className="secondary compact-action" onClick={startNew}>
+          <button
+            className="secondary compact-action"
+            disabled={action.isPending}
+            onClick={startNew}
+          >
             <Plus size={18} /> Añadir proveedor
           </button>
         </div>
@@ -267,39 +306,12 @@ export function Connections() {
                   )}
                   <button
                     className="text-button"
-                    disabled={action.isPending}
+                    disabled={action.isPending || editing}
                     onClick={() => {
-                      const allow =
-                        profile.billing === "credits"
-                          ? window.confirm(
-                              "Esta prueba utiliza tu cuenta de pago y puede consumir créditos. ¿Continuar?",
-                            )
-                          : false;
-                      if (profile.billing === "credits" && !allow) return;
-                      perform(profile.id, async () => {
-                        const result = await api<{
-                          latencyMs: number;
-                          usage: {
-                            inputTokens: number;
-                            outputTokens: number;
-                          } | null;
-                        }>("/providers/" + profile.id + "/test", "POST", {
-                          allowCredits: allow,
-                        });
-                        return (
-                          "Conexión correcta con " +
-                          profile.name +
-                          " · " +
-                          Math.round(result.latencyMs) +
-                          " ms" +
-                          (result.usage
-                            ? " · " +
-                              (result.usage.inputTokens +
-                                result.usage.outputTokens) +
-                              " tokens"
-                            : "")
-                        );
-                      });
+                      edit(profile);
+                      perform("check", () =>
+                        checkConnection({ ...profile, apiKey: "" }),
+                      );
                     }}
                   >
                     {actionId === profile.id && action.isPending
@@ -342,22 +354,23 @@ export function Connections() {
             className="connection-form"
             onSubmit={(event) => {
               event.preventDefault();
-              save();
+              if (!action.isPending) save();
             }}
           >
             <h3>{form.id ? "Editar proveedor" : "Añadir proveedor"}</h3>
-            <div className="connection-fields">
+            <fieldset className="connection-fields" disabled={action.isPending}>
               <div>
                 <label htmlFor="provider-kind">Tipo de API</label>
                 <select
                   id="provider-kind"
                   value={form.kind}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    resetConnection();
                     setForm({
                       ...formFor(event.target.value as ProviderKind),
                       id: form.id,
-                    })
-                  }
+                    });
+                  }}
                 >
                   <option value="gemini">Gemini nativa</option>
                   <option value="openai-compatible">
@@ -384,43 +397,6 @@ export function Connections() {
                   onChange={(e) => setField("baseUrl", e.target.value)}
                   required
                 />
-              </div>
-              <div>
-                <label htmlFor="provider-model">Modelo</label>
-                <input
-                  id="provider-model"
-                  list="provider-model-options"
-                  value={form.model}
-                  onChange={(e) => setField("model", e.target.value)}
-                  required
-                />
-                <datalist id="provider-model-options">
-                  {models.map((model) => (
-                    <option key={model} value={model} />
-                  ))}
-                </datalist>
-                {form.id && (
-                  <button
-                    type="button"
-                    className="text-button"
-                    disabled={action.isPending}
-                    onClick={() =>
-                      perform("models", async () => {
-                        const result = await api<string[]>(
-                          "/providers/" + form.id + "/models",
-                        );
-                        setModels(result);
-                        return (
-                          "Modelos disponibles: " +
-                          result.length +
-                          ". Escribe o selecciona uno."
-                        );
-                      })
-                    }
-                  >
-                    Consultar modelos
-                  </button>
-                )}
               </div>
               <div>
                 <label htmlFor="provider-billing">Facturación</label>
@@ -457,7 +433,59 @@ export function Connections() {
                   de API o URL, introduce una clave nueva.
                 </small>
               </div>
-            </div>
+              <div className="full-field">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => perform("check", () => checkConnection(form))}
+                >
+                  {actionId === "check" ? "Comprobando…" : "Probar conexión"}
+                </button>
+                <small>
+                  Comprueba la clave consultando el catálogo, sin generar texto.
+                </small>
+                <div role="status">
+                  {actionId === "check" && (
+                    <p>Consultando modelos del proveedor…</p>
+                  )}
+                  {connection?.ok && (
+                    <p className="notice">{connection.text}</p>
+                  )}
+                </div>
+                {connection && !connection.ok && (
+                  <p className="error" role="alert">
+                    {connection.text}
+                  </p>
+                )}
+              </div>
+              <div className="full-field">
+                <label htmlFor="provider-model">Modelo</label>
+                {models.length ? (
+                  <select
+                    id="provider-model"
+                    required
+                    value={form.model}
+                    onChange={(e) => setField("model", e.target.value)}
+                  >
+                    <option value="" disabled>
+                      Elige un modelo
+                    </option>
+                    {models.map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="provider-model"
+                    value={form.model}
+                    required
+                    onChange={(e) => setField("model", e.target.value)}
+                  />
+                )}
+              </div>
+            </fieldset>
             <div className="question-actions">
               <button
                 className="primary"
@@ -470,7 +498,9 @@ export function Connections() {
                 <button
                   className="secondary"
                   type="button"
+                  disabled={action.isPending}
                   onClick={() => {
+                    resetConnection();
                     setEditing(false);
                     setForm(formFor("gemini"));
                   }}

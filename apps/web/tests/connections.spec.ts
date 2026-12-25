@@ -20,18 +20,19 @@ test("local connections let the user store a key, select model and connect GitHu
       profiles.push({ ...safe, id, configured: true, selected: true });
       return route.fulfill({ status: 201, json: profiles[0] });
     }
-    if (url.pathname === "/api/providers/" + id + "/models")
+    if (url.pathname === "/api/providers/check") {
+      const input = route.request().postDataJSON();
+      if (input.apiKey === "invalid-key")
+        return route.fulfill({
+          status: 400,
+          json: { error: { code: "authorization_required" } },
+        });
+      if (input.id) expect(input.apiKey).toBeUndefined();
+      else expect(input.apiKey).toBe("test-fake-key");
       return route.fulfill({
         json: ["gemini-3.5-flash-lite", "gemini-flash-latest"],
       });
-    if (url.pathname === "/api/providers/" + id + "/test")
-      return route.fulfill({
-        json: {
-          ok: true,
-          latencyMs: 45,
-          usage: { inputTokens: 4, outputTokens: 2 },
-        },
-      });
+    }
     if (url.pathname === "/api/github/status")
       return route.fulfill({
         json: {
@@ -59,7 +60,23 @@ test("local connections let the user store a key, select model and connect GitHu
   await page.getByLabel("Nombre", { exact: true }).fill("Gemini experimental");
   const secret = page.getByLabel("Clave API");
   await expect(secret).toHaveAttribute("type", "password");
+  await secret.fill("invalid-key");
+  await page.getByRole("button", { name: "Probar conexión" }).click();
+  await expect(page.getByRole("alert")).toContainText("Comprueba la clave");
   await secret.fill("test-fake-key");
+  await page.getByRole("button", { name: "Probar conexión" }).click();
+  await expect(page.getByRole("status")).toContainText("Conexión correcta");
+  await page
+    .getByLabel("Modelo", { exact: true })
+    .selectOption("gemini-flash-latest");
+  const catalogAccessibility = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(catalogAccessibility.violations).toEqual([]);
+  await page.screenshot({
+    path: test.info().outputPath("catalog.png"),
+    fullPage: true,
+  });
   await page.getByRole("button", { name: "Guardar proveedor" }).click();
   await expect(
     page.getByRole("heading", { name: /Gemini experimental/ }),
@@ -70,6 +87,8 @@ test("local connections let the user store a key, select model and connect GitHu
   await expect(
     page.getByRole("status").filter({ hasText: "Conexión correcta" }),
   ).toBeVisible();
+  await expect(page.getByLabel("Clave API")).toHaveValue("");
+  await page.getByRole("button", { name: "Cancelar" }).click();
   await page.getByRole("button", { name: "Conectar con GitHub CLI" }).click();
   await expect(
     page
@@ -113,8 +132,7 @@ test("local connections let the user store a key, select model and connect GitHu
     fullPage: true,
   });
   await page.getByLabel("Tema", { exact: true }).selectOption("light");
-  await page.getByRole("button", { name: "Editar" }).click();
-  await page.getByRole("button", { name: "Consultar modelos" }).click();
-  await expect(page.locator("#provider-model-options option")).toHaveCount(2);
-  await expect(page.getByLabel("Clave API")).toHaveValue("");
+  await expect(
+    page.getByText("gemini-flash-latest", { exact: true }),
+  ).toBeVisible();
 });

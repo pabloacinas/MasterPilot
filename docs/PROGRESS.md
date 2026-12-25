@@ -4,6 +4,10 @@
 
 El flujo principal utiliza el proveedor seleccionado desde la primera pregunta. La migración 0006 guarda el estudio en SQLite y respeta los proyectos existentes. Se han verificado reintentos, delegación, rectificaciones, revisión semántica y entrega privada. El [plan](../PLAN.md) y las [pruebas](../TESTING.md) recogen las limitaciones. Para retomar, completar la prueba de uso y la comparación independiente del hito 6. La fase de investigación sigue aplazada.
 
+## Prueba de conexión y catálogo en Ajustes
+
+Probar conexión consulta el catálogo con el borrador o la clave guardada y muestra el resultado junto al botón. La clave nueva solo se guarda al confirmar el perfil. El catálogo Gemini incluye los modelos de generación y recorre todas las páginas. En proveedores compatibles, la lista refleja los modelos anunciados por su endpoint. La prueba comprueba acceso al catálogo, sin inferencia.
+
 ## Historial del prototipo
 
 El plan anterior corresponde a la revisión local del 22-12-2026. El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.

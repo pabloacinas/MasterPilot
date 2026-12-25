@@ -103,6 +103,17 @@ export function createApp(
     providers.remove(z.uuid().parse(c.req.param("id")));
     return c.json({ ok: true });
   });
+  app.post("/api/providers/check", async (c) => {
+    const input = providerInputSchema
+      .pick({
+        id: true,
+        kind: true,
+        baseUrl: true,
+        apiKey: true,
+      })
+      .parse(await c.req.json());
+    return c.json(await providers.draftModels(input));
+  });
   app.get("/api/providers/:id/models", async (c) =>
     c.json(await providers.models(z.uuid().parse(c.req.param("id")))),
   );
@@ -246,7 +257,7 @@ export function createApp(
         ? error.code
         : error instanceof z.ZodError
           ? "invalid_input"
-          : /^(github_[a-z0-9_]+|provider_not_found|provider_models_unavailable|api_key_required|sensitive_content|session_busy|session_archived|unresolved_decisions|approval_required|session_changed)$/.test(
+          : /^(github_[a-z0-9_]+|provider_not_found|provider_models_unavailable|api_key_required|authorization_required|provider_unavailable|quota_exhausted|sensitive_content|session_busy|session_archived|unresolved_decisions|approval_required|session_changed)$/.test(
                 error.message,
               )
             ? error.message
