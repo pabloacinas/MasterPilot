@@ -129,6 +129,49 @@ const setup = async (idea = "Reserva de mesas") => {
     );
   return { db, owner, id, turn, provider };
 };
+
+it("requests structured Gemini review and distinguishes a truncated response", async () => {
+  const schema = {
+    type: "object",
+    properties: { findings: { type: "array" } },
+  };
+  const request = {
+    stage: "review",
+    schema,
+    maxTokens: 5000,
+    idea: { idea: "Reserva", context: "", locale: "es" },
+    messages: [
+      { role: "system", content: "Review" },
+      { role: "user", content: "{}" },
+    ],
+  } satisfies Parameters<AiProvider["generate"]>[0];
+  const provider = configurableProvider(
+    {
+      kind: "gemini",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      model: "gemini-4-helium",
+      billing: "free",
+    },
+    "fake",
+    false,
+    async (_url, init) => {
+      expect(
+        JSON.parse(String(init?.body)).generationConfig.responseJsonSchema,
+      ).toEqual(schema);
+      return Response.json({
+        candidates: [{ finishReason: "MAX_TOKENS" }],
+        usageMetadata: { promptTokenCount: 100, thoughtsTokenCount: 5000 },
+      });
+    },
+  );
+  await expect(provider.generate(request)).rejects.toMatchObject({
+    code: "provider_output_truncated",
+    diagnostic: {
+      finishReason: "length",
+      usage: { inputTokens: 100, outputTokens: 5000 },
+    },
+  });
+});
 const afterEachCleanup: (() => void)[] = [];
 afterEach(() => afterEachCleanup.splice(0).forEach((close) => close()));
 it("requires a reviewed revision and invalidates previous files on correction", async () => {

@@ -200,6 +200,9 @@ export function configurableProvider(
             ],
             generationConfig: {
               responseMimeType: "application/json",
+              ...(request.stage === "review"
+                ? { responseJsonSchema: request.schema }
+                : {}),
               maxOutputTokens: request.maxTokens,
               temperature: 0.1,
               ...(/^gemini-2\.5-flash/.test(model)
@@ -212,28 +215,58 @@ export function configurableProvider(
           fetcher,
         )) as {
           candidates?: {
+            finishReason?: string;
             content?: { parts?: { text?: string; thought?: boolean }[] };
           }[];
+          promptFeedback?: { blockReason?: string };
           usageMetadata?: {
             promptTokenCount?: number;
             candidatesTokenCount?: number;
             thoughtsTokenCount?: number;
           };
-        };
-        const text = raw.candidates?.[0]?.content?.parts
+        } | null;
+        const candidate = raw?.candidates?.[0];
+        const text = candidate?.content?.parts
           ?.filter((p) => !p.thought)
           .map((p) => p.text ?? "")
           .join("");
-        const usage = raw.usageMetadata;
-        return {
-          output: jsonOutput(text),
-          usage: parseUsage(
-            usage?.promptTokenCount,
-            typeof usage?.candidatesTokenCount === "number"
-              ? usage.candidatesTokenCount + (usage.thoughtsTokenCount ?? 0)
-              : undefined,
-          ),
-        };
+        const metrics = raw?.usageMetadata;
+        const usage = parseUsage(
+          metrics?.promptTokenCount,
+          metrics &&
+            (typeof metrics.candidatesTokenCount === "number" ||
+              typeof metrics.thoughtsTokenCount === "number")
+            ? (metrics.candidatesTokenCount ?? 0) +
+                (metrics.thoughtsTokenCount ?? 0)
+            : undefined,
+        );
+        const finishReason =
+          candidate?.finishReason === "MAX_TOKENS"
+            ? "length"
+            : candidate?.finishReason === "STOP"
+              ? "stop"
+              : candidate?.finishReason === "SAFETY" ||
+                  raw?.promptFeedback?.blockReason
+                ? "content_filter"
+                : candidate?.finishReason
+                  ? "other"
+                  : undefined;
+        const diagnostic = {
+          finishReason,
+          outputLimit: request.maxTokens,
+          usage,
+        } as const;
+        if (finishReason === "length")
+          throw new ProviderError("provider_output_truncated", diagnostic);
+        if (finishReason === "content_filter")
+          throw new ProviderError("provider_output_filtered", diagnostic);
+        if (!text?.trim())
+          throw new ProviderError("provider_empty_output", diagnostic);
+        try {
+          return { output: jsonOutput(text), usage };
+        } catch {
+          throw new ProviderError("provider_invalid_json", diagnostic);
+        }
       }
       const apiMartClaude =
         sectionedPlanning &&
