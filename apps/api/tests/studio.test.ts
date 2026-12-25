@@ -155,9 +155,10 @@ it("requests structured Gemini review and distinguishes a truncated response", a
     "fake",
     false,
     async (_url, init) => {
-      expect(
-        JSON.parse(String(init?.body)).generationConfig.responseJsonSchema,
-      ).toEqual(schema);
+      const config = JSON.parse(String(init?.body)).generationConfig;
+      expect(config.responseJsonSchema).toEqual(schema);
+      expect(config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+      expect(config).not.toHaveProperty("maxOutputTokens");
       return Response.json({
         candidates: [{ finishReason: "MAX_TOKENS" }],
         usageMetadata: { promptTokenCount: 100, thoughtsTokenCount: 5000 },

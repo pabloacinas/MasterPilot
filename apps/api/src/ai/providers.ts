@@ -185,6 +185,10 @@ export function configurableProvider(
     sectionedPlanning,
     async generate(request) {
       if (kind === "gemini") {
+        const heliumReview =
+          request.stage === "review" &&
+          /^gemini-(?:4-)?helium$/.test(model.replace(/^models\//, ""));
+        const outputLimit = heliumReview ? undefined : request.maxTokens;
         const raw = (await requestJson(
           baseUrl +
             "/models/" +
@@ -203,13 +207,15 @@ export function configurableProvider(
               ...(request.stage === "review"
                 ? { responseJsonSchema: request.schema }
                 : {}),
-              maxOutputTokens: request.maxTokens,
+              maxOutputTokens: outputLimit,
               temperature: 0.1,
-              ...(/^gemini-2\.5-flash/.test(model)
-                ? { thinkingConfig: { thinkingBudget: 0 } }
-                : /^gemini-3\.[15]-flash-lite/.test(model)
-                  ? { thinkingConfig: { thinkingLevel: "MINIMAL" } }
-                  : {}),
+              ...(heliumReview
+                ? { thinkingConfig: { thinkingLevel: "LOW" } }
+                : /^gemini-2\.5-flash/.test(model)
+                  ? { thinkingConfig: { thinkingBudget: 0 } }
+                  : /^gemini-3\.[15]-flash-lite/.test(model)
+                    ? { thinkingConfig: { thinkingLevel: "MINIMAL" } }
+                    : {}),
             },
           },
           fetcher,
@@ -253,7 +259,7 @@ export function configurableProvider(
                   : undefined;
         const diagnostic = {
           finishReason,
-          outputLimit: request.maxTokens,
+          outputLimit,
           usage,
         } as const;
         if (finishReason === "length")
