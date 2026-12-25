@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { and, eq, isNull, ne, or, lte } from "drizzle-orm";
 import {
   steps,
@@ -140,8 +141,11 @@ export async function runStudio(
   const start = Date.now();
   let error: string | null = null;
   const metrics = current.metrics;
+  let failure: NonNullable<Studio["events"][number]["failure"]> | undefined;
   try {
-    const result = await provider.generate(consultantRequest(current, s, step));
+    const result = await provider.generate(
+      consultantRequest(current, s, step, provider.model),
+    );
     metrics.push({
       provider: provider.name,
       model: provider.model,
@@ -288,7 +292,13 @@ export async function runStudio(
         ? e.code
         : e instanceof Error && e.message === "sensitive_content"
           ? e.message
-          : "invalid_response";
+          : e instanceof ZodError
+            ? "provider_schema_mismatch"
+            : "invalid_response";
+    failure = {
+      code: error,
+      ...(e instanceof ProviderError ? e.diagnostic : {}),
+    };
   }
   s.events.push({
     revision: s.revision,
@@ -299,6 +309,7 @@ export async function runStudio(
     instructions: instructionsVersion,
     valid: !error,
     inputRevision: input.revision,
+    failure,
     result: error ? undefined : step === "interview" ? s.brief : s[step],
   });
   const saved = db

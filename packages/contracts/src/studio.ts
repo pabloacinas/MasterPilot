@@ -106,6 +106,14 @@ export type Candidate = {
   blueprint: z.infer<typeof blueprint>;
   implementation: z.infer<typeof implementation>;
 };
+export type GenerationFailure = {
+  code: string;
+  httpStatus?: number;
+  finishReason?: "length" | "stop" | "content_filter" | "tool_calls" | "other";
+  outputLimit?: number;
+  usage?: { inputTokens: number; outputTokens: number } | null;
+};
+
 export type Studio = {
   revision: number;
   turns: {
@@ -131,6 +139,7 @@ export type Studio = {
     at: string;
     valid: boolean;
     inputRevision?: number;
+    failure?: GenerationFailure;
     result?: z.infer<(typeof steps)[Step]>;
   }[];
 };

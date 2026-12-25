@@ -6,7 +6,7 @@ import {
   duplicateSession,
 } from "../src/ai/session.ts";
 import { preview, readFiles, runStudio, signOff } from "../src/ai/studio.ts";
-import type { AiProvider } from "../src/ai/providers.ts";
+import { configurableProvider, type AiProvider } from "../src/ai/providers.ts";
 import { createApp } from "../src/index.ts";
 import { Vault } from "../src/vault.ts";
 import { randomBytes } from "node:crypto";
@@ -157,7 +157,7 @@ it("blocks semantic defects, retries interrupted stages and rejects browser-supp
     generate: async () => ({ output: {}, usage: null }),
   };
   expect((await turn(0, "start", "", invalid)).lastError).toBe(
-    "invalid_response",
+    "provider_schema_mismatch",
   );
   await turn(1, "continue");
   await turn(2, "finish");
@@ -283,4 +283,52 @@ it("passes the recommendation shown to the client through delegation and review"
   await turn(3, "continue", "", inspect);
   await turn(4, "continue", "", inspect);
   expect(seen).toEqual(["Sí", "Sí", "Sí", "Sí"]);
+});
+
+it("records an ApiMart truncation and resumes the same blueprint with the saved interview", async () => {
+  const { turn, db, owner, id, provider } = await setup();
+  await turn(0, "start");
+  const interviewed = await turn(1, "finish");
+  const config = {
+    kind: "openai-compatible" as const,
+    baseUrl: "https://api.apimart.ai/v1",
+    model: "claude-opus-5-6",
+    billing: "credits" as const,
+  };
+  const apimart = configurableProvider(
+    config,
+    "fake-key",
+    true,
+    async (_url, init) => {
+      expect(JSON.parse(String(init?.body)).max_tokens).toBe(12000);
+      return Response.json({
+        choices: [
+          {
+            finish_reason: "length",
+            message: { content: '{"requirements":[' },
+          },
+        ],
+        usage: { prompt_tokens: 300, completion_tokens: 12000 },
+      });
+    },
+  );
+  const paused = await turn(2, "prepare", "", apimart);
+  expect(paused.lastError).toBe("provider_output_truncated");
+  const saved = await getSession(db, id, owner);
+  expect(saved.studio?.pending).toBe("blueprint");
+  expect(saved.studio?.events.at(-1)?.failure).toEqual({
+    code: "provider_output_truncated",
+    finishReason: "length",
+    outputLimit: 12000,
+    usage: { inputTokens: 300, outputTokens: 12000 },
+  });
+  expect(saved.studio?.turns).toEqual(interviewed.studio?.turns);
+  const resumed = await turn(3, "continue", "", {
+    ...provider,
+    model: config.model,
+  });
+  expect(resumed.lastError).toBeNull();
+  expect(resumed.studio?.pending).toBe("implementation");
+  expect(resumed.studio?.brief).toEqual(interviewed.studio?.brief);
+  expect(resumed.studio?.turns).toEqual(interviewed.studio?.turns);
 });

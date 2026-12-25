@@ -9,6 +9,7 @@ import {
   type Discovery,
   type TokenUsage,
   type GenerationMetrics,
+  type GenerationFailure,
   type ProviderInput,
 } from "@masterpilot/contracts";
 
@@ -42,7 +43,13 @@ export class ProviderError extends Error {
       | "provider_unavailable"
       | "quota_exhausted"
       | "authorization_required"
-      | "invalid_configuration",
+      | "invalid_configuration"
+      | "provider_output_truncated"
+      | "provider_output_filtered"
+      | "provider_empty_output"
+      | "provider_invalid_json"
+      | "provider_invalid_envelope",
+    public readonly diagnostic: Omit<GenerationFailure, "code"> = {},
   ) {
     super(code);
     this.name = "ProviderError";
@@ -145,16 +152,18 @@ async function requestJson(
   } catch {
     throw new ProviderError("provider_unavailable");
   }
-  if (response.status === 429) throw new ProviderError("quota_exhausted");
+  const diagnostic = { httpStatus: response.status };
+  if (response.status === 429)
+    throw new ProviderError("quota_exhausted", diagnostic);
   if (response.status === 401 || response.status === 403)
-    throw new ProviderError("authorization_required");
+    throw new ProviderError("authorization_required", diagnostic);
   if (response.status === 400 || response.status === 404)
-    throw new ProviderError("invalid_configuration");
-  if (!response.ok) throw new ProviderError("provider_unavailable");
+    throw new ProviderError("invalid_configuration", diagnostic);
+  if (!response.ok) throw new ProviderError("provider_unavailable", diagnostic);
   try {
     return await response.json();
   } catch {
-    throw new ProviderError("invalid_response");
+    throw new ProviderError("provider_invalid_envelope", diagnostic);
   }
 }
 
@@ -259,16 +268,47 @@ export function configurableProvider(
         },
         fetcher,
       )) as {
-        choices?: { message?: { content?: unknown } }[];
+        choices?: {
+          finish_reason?: unknown;
+          message?: { content?: unknown };
+        }[];
         usage?: { prompt_tokens?: number; completion_tokens?: number };
-      };
-      return {
-        output: jsonOutput(raw.choices?.[0]?.message?.content),
-        usage: parseUsage(
-          raw.usage?.prompt_tokens,
-          raw.usage?.completion_tokens,
-        ),
-      };
+      } | null;
+      const choice = raw?.choices?.[0];
+      const reason = choice?.finish_reason;
+      const finishReason =
+        reason === "length" ||
+        reason === "stop" ||
+        reason === "content_filter" ||
+        reason === "tool_calls"
+          ? reason
+          : reason == null
+            ? undefined
+            : "other";
+      const usage = parseUsage(
+        raw?.usage?.prompt_tokens,
+        raw?.usage?.completion_tokens,
+      );
+      const diagnostic = {
+        finishReason,
+        outputLimit: request.maxTokens,
+        usage,
+      } as const;
+
+      if (!choice)
+        throw new ProviderError("provider_invalid_envelope", diagnostic);
+      if (finishReason === "length")
+        throw new ProviderError("provider_output_truncated", diagnostic);
+      if (finishReason === "content_filter")
+        throw new ProviderError("provider_output_filtered", diagnostic);
+      const content = choice.message?.content;
+      if (content == null || (typeof content === "string" && !content.trim()))
+        throw new ProviderError("provider_empty_output", diagnostic);
+      try {
+        return { output: jsonOutput(content), usage };
+      } catch {
+        throw new ProviderError("provider_invalid_json", diagnostic);
+      }
     },
   };
 }

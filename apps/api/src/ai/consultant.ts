@@ -39,6 +39,7 @@ export function consultantRequest(
   session: Session,
   state: Studio,
   step: Step,
+  model?: string,
 ): GenerationRequest {
   const schema = z.toJSONSchema(steps[step], { target: "draft-7" });
   delete schema.$schema;
@@ -69,11 +70,14 @@ export function consultantRequest(
             .find((t) => !t.action || t.action === "answer")?.answer
         : undefined,
   };
+  const expandedOutput =
+    model === "claude-opus-5-6" &&
+    (step === "blueprint" || step === "implementation");
   return {
     stage: step,
     idea: session.idea,
     schema,
-    maxTokens: step === "implementation" ? 8000 : 5000,
+    maxTokens: expandedOutput ? 12000 : step === "implementation" ? 8000 : 5000,
     messages: [
       {
         role: "system",

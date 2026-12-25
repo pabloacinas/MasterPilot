@@ -8,6 +8,10 @@ El flujo principal utiliza el proveedor seleccionado desde la primera pregunta. 
 
 Probar conexión consulta el catálogo con el borrador o la clave guardada y muestra el resultado junto al botón. La clave nueva solo se guarda al confirmar el perfil. El catálogo Gemini incluye los modelos de generación y recorre todas las páginas. En proveedores compatibles, la lista refleja los modelos anunciados por su endpoint. La prueba comprueba acceso al catálogo, sin inferencia.
 
+## Reanudación y diagnóstico de Opus 5.6
+
+La arquitectura y las tareas permiten hasta 12 000 tokens de salida por llamada con Opus 5.6. Los intentos fallidos registran el código y, cuando están disponibles, el estado HTTP, el motivo de finalización, el límite de salida y el consumo. Se excluyen cuerpos de error y textos de respuesta. Una simulación reproduce el truncamiento de ApiMart y verifica que se retoma la arquitectura conservando la entrevista. No se hicieron llamadas de pago.
+
 ## Historial del prototipo
 
 El plan anterior corresponde a la revisión local del 22-12-2026. El plan público anterior queda archivado en docs/plan-publico-2026-12-22.md. Repositorio GitHub privado.
